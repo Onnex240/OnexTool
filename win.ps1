@@ -15,7 +15,7 @@ $Global:OnexConfig = [ordered]@{
 }
 
 New-Item -Path $Global:OnexConfig.LogDir, $Global:OnexConfig.BackupDir -ItemType Directory -Force | Out-Null
-$Global:OnexConfig.LogFile = Join-Path$Global:OnexConfig.LogDir ("OnexTool_{0}.log" -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
+$Global:OnexConfig.LogFile = Join-Path $Global:OnexConfig.LogDir ("OnexTool_{0}.log" -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -42,8 +42,8 @@ function Test-IsAdmin {
 
 function Ensure-AdminElevation {
     if (Test-IsAdmin) { return }
-    $scriptPath =$MyInvocation.PSCommandPath
-    if (-not [string]::IsNullOrWhiteSpace($scriptPath) -and (Test-Path$scriptPath)) {
+    $scriptPath = $MyInvocation.PSCommandPath
+    if (-not [string]::IsNullOrWhiteSpace($scriptPath) -and (Test-Path $scriptPath)) {
         Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$scriptPath`"")
         exit
     }
@@ -65,41 +65,48 @@ function Write-OnexLog {
         [switch]$RequiresReboot
     )
     $ts = Get-Date -Format 'HH:mm:ss'
-    $line = "[$ts][$Level]$Message"
-    try { Add-Content -Path $Global:OnexConfig.LogFile -Value$line -Encoding UTF8 } catch {}
+    $line = "[$ts][$Level] $Message"
+    try { Add-Content -Path $Global:OnexConfig.LogFile -Value $line -Encoding UTF8 } catch {}
     if ($RequiresReboot -and (-not $Global:OnexConfig.RebootFlags.Contains($Message))) {
         $Global:OnexConfig.RebootFlags.Add($Message)
     }
-    if ($Global:UI -and$Global:UI.LogBox -and (-not $Global:UI.LogBox.IsDisposed)) {$action = {
-            $box =$Global:UI.LogBox
+    if ($Global:UI -and $Global:UI.LogBox -and (-not $Global:UI.LogBox.IsDisposed)) {
+        $action = {
+            $box = $Global:UI.LogBox
             $color = switch ($Level) {
-                'OK'   { [System.Drawing.Color]::FromArgb(46, 204, 113) }
-                'WARN' { [System.Drawing.Color]::FromArgb(241, 196, 15) }
-                'ERR'  { [System.Drawing.Color]::FromArgb(231, 76, 60) }
-                default{ [System.Drawing.Color]::FromArgb(195, 208, 224) }
+                'OK'    { [System.Drawing.Color]::FromArgb(46, 204, 113) }
+                'WARN'  { [System.Drawing.Color]::FromArgb(241, 196, 15) }
+                'ERR'   { [System.Drawing.Color]::FromArgb(231, 76, 60) }
+                default { [System.Drawing.Color]::FromArgb(195, 208, 224) }
             }
-            $box.SelectionStart =$box.TextLength
-            $box.SelectionLength = 0$box.SelectionColor = $color$box.AppendText($line + [Environment]::NewLine)$box.ScrollToCaret()
+            $box.SelectionStart = $box.TextLength
+            $box.SelectionLength = 0
+            $box.SelectionColor = $color
+            $box.AppendText($line + [Environment]::NewLine)
+            $box.ScrollToCaret()
             if ($Global:UI.RebootBadge) {
                 $Global:UI.RebootBadge.Visible = ($Global:OnexConfig.RebootFlags.Count -gt 0)
             }
         }
-        if ($Global:UI.LogBox.InvokeRequired) { [void]$Global:UI.LogBox.BeginInvoke($action) } else { &$action }
+        if ($Global:UI.LogBox.InvokeRequired) { [void]$Global:UI.LogBox.BeginInvoke($action) } else { & $action }
     }
 }
 
 function Set-OnexProgress {
     param([int]$Value, [string]$Status = '')
-    if (-not $Global:UI -or $Global:UI.Form.IsDisposed) { return }$v = [Math]::Max(0, [Math]::Min(100, $Value))$act = {
-        $Global:UI.ProgressBar.Value =$v
-        if ($Status) { $Global:UI.StatusLabel.Text =$Status }
+    if (-not $Global:UI -or $Global:UI.Form.IsDisposed) { return }
+    $v = [Math]::Max(0, [Math]::Min(100, $Value))
+    $act = {
+        $Global:UI.ProgressBar.Value = $v
+        if ($Status) { $Global:UI.StatusLabel.Text = $Status }
     }
-    if ($Global:UI.Form.InvokeRequired) { [void]$Global:UI.Form.BeginInvoke($act) } else { &$act }
+    if ($Global:UI.Form.InvokeRequired) { [void]$Global:UI.Form.BeginInvoke($act) } else { & $act }
 }
 
 function Confirm-OnexAction {
-    param([string]$Title, [string]$Message)$res = [System.Windows.Forms.MessageBox]::Show(
-        $Message,$Title,
+    param([string]$Title, [string]$Message)
+    $res = [System.Windows.Forms.MessageBox]::Show(
+        $Message, $Title,
         [System.Windows.Forms.MessageBoxButtons]::YesNo,
         [System.Windows.Forms.MessageBoxIcon]::Warning
     )
@@ -109,7 +116,7 @@ function Confirm-OnexAction {
 function Backup-RegistryKey {
     param([string]$RegPath, [string]$Tag)
     $safe = ($Tag -replace '[^a-zA-Z0-9_-]', '_')
-    $outFile = Join-Path$Global:OnexConfig.BackupDir ("{0}_{1}.reg" -f $safe, (Get-Date -Format 'yyyyMMdd_HHmmss'))$nativePath = $RegPath -replace '^HKLM:\\', 'HKEY_LOCAL_MACHINE\' -replace '^HKCU:\\', 'HKEY_CURRENT_USER\'$p = Start-Process -FilePath 'reg.exe' -ArgumentList @('export', "`"$nativePath`"", "`"$outFile`"", '/y') -NoNewWindow -Wait -PassThru
+    $outFile = Join-Path $Global:OnexConfig.BackupDir ("{0}_{1}.reg" -f $safe, (Get-Date -Format 'yyyyMMdd_HHmmss'))$nativePath = $RegPath -replace '^HKLM:\\', 'HKEY_LOCAL_MACHINE\' -replace '^HKCU:\\', 'HKEY_CURRENT_USER\'$p = Start-Process -FilePath 'reg.exe' -ArgumentList @('export', "`"$nativePath`"", "`"$outFile`"", '/y') -NoNewWindow -Wait -PassThru
     if ($p.ExitCode -eq 0 -and (Test-Path$outFile)) {
         Write-OnexLog "Sauvegarde registre : $outFile" 'OK'
         return $outFile
@@ -163,7 +170,7 @@ function Invoke-ExternalCommand {
 
 function Get-OnexDashboardData {
     $os   = Get-CimInstance Win32_OperatingSystem
-    $cpu  = Get-CimInstance Win32_Processor \vert{} Select-Object -First 1$gpu  = Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name } \vert{} Select-Object -Unique$disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'" | Select-Object -First 1
+    $cpu  = Get-CimInstance Win32_Processor | Select-Object -First 1$gpu  = Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name } | Select-Object -Unique$disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'" | Select-Object -First 1
     $bios = Get-CimInstance Win32_BIOS | Select-Object -First 1
 
     $tpmStatus = 'Indisponible'
@@ -178,7 +185,14 @@ function Get-OnexDashboardData {
         $sbStatus = if ($sb) { 'Active' } else { 'Desactive' }
     } catch { $sbStatus = 'Legacy / Non supporte' }
 
-    $fwMode = try { (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' -ErrorAction SilentlyContinue).FirmwareType; (bcdedit /enum '{current}' 2>$null | Select-String 'path.*efi') ? 'UEFI' : 'BIOS/Legacy' } catch { 'Inconnu' }
+    $fwMode = 'Inconnu'
+    try {
+        $bcd = bcdedit /enum '{current}' 2>$null
+        if ($bcd -match 'path\s+.*efi') {$fwMode = 'UEFI'
+        } else {
+            $fwMode = 'BIOS/Legacy'
+        }
+    } catch { $fwMode = 'Inconnu' }
 
     $wuPending = 'Inconnu'
     try {
@@ -204,8 +218,6 @@ function Get-OnexDashboardData {
         'Windows Update'  = $wuPending
     }
 }
-
-# ---------------- TWEAKS & DEBLOAT ----------------
 
 $Global:BloatApps = @(
     'Microsoft.3DBuilder', 'Microsoft.BingNews', 'Microsoft.BingWeather',
@@ -241,7 +253,8 @@ function Invoke-CleanTempAndCaches {
         (Join-Path $env:windir 'Temp'),
         (Join-Path $env:windir 'Prefetch'),
         (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\INetCache'),
-        (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Explorer') )$freed = 0L
+        (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Explorer')
+    )$freed = 0L
     foreach ($p in$paths) {
         if (-not (Test-Path $p)) { continue }
         Get-ChildItem -Path $p -Force -ErrorAction SilentlyContinue | ForEach-Object {
@@ -264,7 +277,8 @@ function Set-GameModeState {
     $val = if ($Enable) { 1 } else { 0 }
     Set-ItemProperty -Path $path -Name 'AllowAutoGameMode' -Value$val -Type DWord
     Set-ItemProperty -Path $path -Name 'AutoGameModeEnabled' -Value$val -Type DWord
-    Write-OnexLog ("Game Mode " + ($(if ($Enable) { 'active' } else { 'desactive' }))) 'OK'
+    $stateLabel = if ($Enable) { 'active' } else { 'desactive' }
+    Write-OnexLog "Game Mode $stateLabel" 'OK'
 }
 
 function Set-PowerPlanUltimate {
@@ -337,8 +351,6 @@ function Restore-DefaultTweaks {
     Write-OnexLog 'Parametres par defaut restaures.' 'OK'
 }
 
-# ---------------- WINDOWS REPAIR ----------------
-
 function Invoke-RepairStep {
     param([string]$Mode)
     switch ($Mode) {
@@ -376,7 +388,9 @@ function Invoke-RepairStep {
         'MF_CHECK'     {
             $sku = (Get-CimInstance Win32_OperatingSystem).OperatingSystemSKU
             $isN = ($sku -in 98,99,100,101,122,123,124,175,179)
-            Write-OnexLog ("Edition N detectee : " + ($(if ($isN) { 'OUI' } else { 'NON' }))) 'INFO'$feat = Get-WindowsOptionalFeature -Online -FeatureName 'MediaPlayback' -ErrorAction SilentlyContinue
+            $nLabel = if ($isN) { 'OUI' } else { 'NON' }
+            Write-OnexLog "Edition N detectee : $nLabel" 'INFO'
+            $feat = Get-WindowsOptionalFeature -Online -FeatureName 'MediaPlayback' -ErrorAction SilentlyContinue
             if ($feat) { Write-OnexLog "MediaPlayback : $($feat.State)" 'INFO' }
             if ($isN -and (Confirm-OnexAction 'Media Feature Pack' 'Installer Media Feature Pack (DISM Capability) ?')) {
                 Invoke-ExternalCommand 'DISM.exe' @('/Online','/Add-Capability','/CapabilityName:Media.MediaFeaturePack~~~~0.0.1.0') 'MediaFeaturePack'
@@ -395,15 +409,17 @@ function Invoke-RepairStep {
     Set-OnexProgress 0 'Pret'
 }
 
-# ---------------- GAMING & VANGUARD REPAIR ----------------
-
 function Invoke-GamingDiagnostic {
     param([string]$Mode)
     switch ($Mode) {
         'DX_VC' {
             Invoke-ExternalCommand 'dxdiag.exe' @('/t', (Join-Path $Global:OnexConfig.LogDir 'dxdiag.txt')) 'DxDiag'
             $vc = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64' -ErrorAction SilentlyContinue
-            Write-OnexLog ("VC++ x64 : " + ($(if ($vc) { "v$($vc.Version)" } else { 'Non installe' }))) ($(if ($vc) { 'OK' } else { 'WARN' }))
+            if ($vc) {
+                Write-OnexLog "VC++ x64 : v$($vc.Version)" 'OK'
+            } else {
+                Write-OnexLog 'VC++ x64 : Non installe' 'WARN'
+            }
         }
         'GPU' {
             Get-CimInstance Win32_VideoController | ForEach-Object {
@@ -428,16 +444,16 @@ function Invoke-GamingDiagnostic {
         'VANGUARD_DIAG' {
             $vgc = Get-Service -Name 'vgc' -ErrorAction SilentlyContinue
             $vgk = Get-Service -Name 'vgk' -ErrorAction SilentlyContinue
-            Write-OnexLog ("Service vgc : " + ($(if ($vgc) { "$($vgc.Status) / $($vgc.StartType)" } else { 'Absent' }))) 'INFO'
-            Write-OnexLog ("Pilote vgk  : " + ($(if ($vgk) { "$($vgk.Status) / $($vgk.StartType)" } else { 'Absent' }))) 'INFO'
+            $vgcInfo = if ($vgc) { "$($vgc.Status) / $($vgc.StartType)" } else { 'Absent' }
+            $vgkInfo = if ($vgk) { "$($vgk.Status) / $($vgk.StartType)" } else { 'Absent' }
+            Write-OnexLog "Service vgc : $vgcInfo" 'INFO'
+            Write-OnexLog "Pilote vgk  : $vgkInfo" 'INFO'
             $tpm = try { (Get-Tpm).TpmReady } catch { $false }
             $sb  = try { Confirm-SecureBootUEFI } catch { $false }
-            $efi = ($env:firmware_type -eq 'UEFI') -or (Test-Path "$env:SystemDrive\EFI")
+            $efi = (Test-Path "$env:SystemDrive\EFI")
             Write-OnexLog "TPM Ready: $tpm | SecureBoot: $sb | UEFI: $efi" 'INFO'
-            if ($Mode -eq 'VANGUARD_DIAG') {
-                Write-OnexLog 'VAN 9001/9003 -> Verifier TPM 2.0, Secure Boot et mode UEFI.' 'INFO'
-                Write-OnexLog 'VAN 1067 -> Verifier service vgc (Automatique) et demarrage propre.' 'INFO'
-            }
+            Write-OnexLog 'VAN 9001/9003 -> Verifier TPM 2.0, Secure Boot et mode UEFI.' 'INFO'
+            Write-OnexLog 'VAN 1067 -> Verifier service vgc (Automatique) et demarrage propre.' 'INFO'
         }
         'VANGUARD_REPAIR' {
             if (-not (Confirm-OnexAction 'Riot / Vanguard' 'Verifier services Riot/Vanguard et tenter le redemarrage de vgc ?')) { return }
@@ -455,24 +471,22 @@ function Invoke-GamingDiagnostic {
     }
 }
 
-# ---------------- WINGET INSTALL & RUNTIMES ----------------
-
 $Global:WingetApps = [ordered]@{
-    'Google Chrome'     = 'Google.Chrome'
-    'Firefox'           = 'Mozilla.Firefox'
-    'Brave'             = 'Brave.Brave'
-    'Discord'           = 'Discord.Discord'
-    'Steam'             = 'Valve.Steam'
-    'Epic Games'        = 'EpicGames.EpicGamesLauncher'
-    'Riot Client'       = 'RiotGames.RiotClient.fr-FR'
-    '7-Zip'             = '7zip.7zip'
-    'VLC'               = 'VideoLAN.VLC'
-    'OBS Studio'        = 'OBSProject.OBSStudio'
-    'Visual Studio Code'= 'Microsoft.VisualStudioCode'
-    'Spotify'           = 'Spotify.Spotify'
-    'VC++ Redist x64'   = 'Microsoft.VCRedist.2015+.x64'
-    'VC++ Redist x86'   = 'Microsoft.VCRedist.2015+.x86'
-    '.NET Desktop 8'    = 'Microsoft.DotNet.DesktopRuntime.8'
+    'Google Chrome'      = 'Google.Chrome'
+    'Firefox'            = 'Mozilla.Firefox'
+    'Brave'              = 'Brave.Brave'
+    'Discord'            = 'Discord.Discord'
+    'Steam'              = 'Valve.Steam'
+    'Epic Games'         = 'EpicGames.EpicGamesLauncher'
+    'Riot Client'        = 'RiotGames.RiotClient.fr-FR'
+    '7-Zip'              = '7zip.7zip'
+    'VLC'                = 'VideoLAN.VLC'
+    'OBS Studio'         = 'OBSProject.OBSStudio'
+    'Visual Studio Code' = 'Microsoft.VisualStudioCode'
+    'Spotify'            = 'Spotify.Spotify'
+    'VC++ Redist x64'    = 'Microsoft.VCRedist.2015+.x64'
+    'VC++ Redist x86'    = 'Microsoft.VCRedist.2015+.x86'
+    '.NET Desktop 8'     = 'Microsoft.DotNet.DesktopRuntime.8'
 }
 
 function Test-WingetAvailable {
@@ -497,24 +511,21 @@ function Invoke-WingetAction {
     Set-OnexProgress 0 'Pret'
 }
 
-# ---------------- CONFIG & UPDATES ----------------
-
 function Set-WindowsFeatureState {
     param([string]$FeatureName, [bool]$Enable)
-    $action = if ($Enable) { 'Enable-WindowsOptionalFeature' } else { 'Disable-WindowsOptionalFeature' }
     try {
         if ($Enable) {
             Enable-WindowsOptionalFeature -Online -FeatureName $FeatureName -All -NoRestart -ErrorAction Stop | Out-Null
+            $state = 'active'
         } else {
             Disable-WindowsOptionalFeature -Online -FeatureName $FeatureName -NoRestart -ErrorAction Stop | Out-Null
+            $state = 'desactive'
         }
-        Write-OnexLog "$FeatureName : " + ($(if ($Enable) { 'active' } else { 'desactive' })) 'OK' -RequiresReboot
+        Write-OnexLog "$FeatureName : $state" 'OK' -RequiresReboot
     } catch {
         Write-OnexLog "Echec $FeatureName : $($_.Exception.Message)" 'ERR'
     }
 }
-
-# ---------------- UI (DARK + ELECTRIC BLUE) ----------------
 
 $Global:UI = @{}
 $form = New-Object System.Windows.Forms.Form
@@ -528,11 +539,11 @@ $form.ForeColor = [System.Drawing.Color]::FromArgb(230, 237, 243)
 $darkMode = 1
 [void][OnexNative]::DwmSetWindowAttribute($form.Handle, 20, [ref]$darkMode, [System.Runtime.InteropServices.Marshal]::SizeOf([type][int]))
 
-$cBg      = [System.Drawing.Color]::FromArgb(14, 17, 23)
-$cPanel   = [System.Drawing.Color]::FromArgb(22, 27, 34)
-$cCard    = [System.Drawing.Color]::FromArgb(30, 36, 46)
-$cAccent  = [System.Drawing.Color]::FromArgb(0, 140, 255)
-$cMuted   = [System.Drawing.Color]::FromArgb(139, 148, 158)
+$cBg     = [System.Drawing.Color]::FromArgb(14, 17, 23)
+$cPanel  = [System.Drawing.Color]::FromArgb(22, 27, 34)
+$cCard   = [System.Drawing.Color]::FromArgb(30, 36, 46)
+$cAccent = [System.Drawing.Color]::FromArgb(0, 140, 255)
+$cMuted  = [System.Drawing.Color]::FromArgb(139, 148, 158)
 
 $sidebar = New-Object System.Windows.Forms.Panel
 $sidebar.Dock = 'Left'
@@ -602,7 +613,7 @@ $bottomBar.Controls.AddRange(@($logBox, $statusRow))
 
 $contentHost = New-Object System.Windows.Forms.Panel
 $contentHost.Dock = 'Fill'
-$contentHost.Padding = New-Object System.Drawing.Padding(16)
+$contentHost.Padding = New-Object System.Windows.Forms.Padding(16)
 
 $rightHost.Controls.AddRange(@($contentHost, $bottomBar))
 $form.Controls.AddRange(@($rightHost, $sidebar))
@@ -678,7 +689,6 @@ foreach ($name in $navItems) {
     $y += 48
 }
 
-# ---- PAGE 1: DASHBOARD ----
 $pDash = New-Object System.Windows.Forms.Panel
 $dashGrid = New-Object System.Windows.Forms.TableLayoutPanel
 $dashGrid.Dock = 'Top'
@@ -722,7 +732,6 @@ $dashFlow.Controls.Add((New-OnexButton 'Point Restauration' 200 40 { New-OnexRes
 $pDash.Controls.AddRange(@($dashFlow, $dashGrid))
 $pages['Dashboard'] = $pDash
 
-# ---- PAGE 2: TWEAKS / DEBLOAT ----
 $pTweaks = New-Object System.Windows.Forms.Panel
 $chkBloat = New-Object System.Windows.Forms.CheckedListBox
 $chkBloat.Location = New-Object System.Drawing.Point(8, 8)
@@ -749,7 +758,6 @@ $tFlow.Controls.Add((New-OnexButton 'Restaurer par defaut' 230 38 { Restore-Defa
 $pTweaks.Controls.AddRange(@($chkBloat, $tFlow))
 $pages['Tweaks / Debloat'] = $pTweaks
 
-# ---- PAGE 3: WINDOWS REPAIR ----
 $pRepair = New-Object System.Windows.Forms.FlowLayoutPanel
 $pRepair.Padding = New-Object System.Drawing.Padding(6)
 @(
@@ -765,7 +773,6 @@ $pRepair.Padding = New-Object System.Drawing.Padding(6)
 }
 $pages['Windows Repair'] = $pRepair
 
-# ---- PAGE 4: GAMING REPAIR ----
 $pGame = New-Object System.Windows.Forms.FlowLayoutPanel
 $pGame.Padding = New-Object System.Drawing.Padding(6)
 @(
@@ -780,7 +787,6 @@ $pGame.Padding = New-Object System.Drawing.Padding(6)
 }
 $pages['Gaming Repair'] = $pGame
 
-# ---- PAGE 5: INSTALL (WINGET) ----
 $pInstall = New-Object System.Windows.Forms.Panel
 $txtSearch = New-Object System.Windows.Forms.TextBox
 $txtSearch.Location = New-Object System.Drawing.Point(8, 8)
@@ -817,7 +823,6 @@ $iFlow.Controls.Add((New-OnexButton 'Tout mettre a jour (WinGet)' 220 40 {
 $pInstall.Controls.AddRange(@($txtSearch, $chkApps, $iFlow))
 $pages['Install'] = $pInstall
 
-# ---- PAGE 6: CONFIG ----
 $pCfg = New-Object System.Windows.Forms.FlowLayoutPanel
 $pCfg.Padding = New-Object System.Drawing.Padding(6)
 @(
@@ -828,24 +833,26 @@ $pCfg.Padding = New-Object System.Drawing.Padding(6)
     @{Name='WindowsMediaPlayer'; Label='Windows Media Player'},
     @{Name='OpenSSH.Server~~~~0.0.1.0'; Label='OpenSSH Server'}
 ) | ForEach-Object {
-    $fn =$_.Name
-    $lbl =$_.Label
-    $pCfg.Controls.Add((New-OnexButton "Activer $lbl" 220 40 ([scriptblock]::Create("Set-WindowsFeatureState '$fn' `$true")))) $pCfg.Controls.Add((New-OnexButton "Desactiver $lbl" 220 40 ([scriptblock]::Create("Set-WindowsFeatureState '$fn' `$false"))))
+    $fn = $_.Name
+    $lbl = $_.Label
+    $pCfg.Controls.Add((New-OnexButton "Activer $lbl" 220 40 ([scriptblock]::Create("Set-WindowsFeatureState '$fn' `$true"))))
+    $pCfg.Controls.Add((New-OnexButton "Desactiver $lbl" 220 40 ([scriptblock]::Create("Set-WindowsFeatureState '$fn' `$false"))))
 }
-$pages['Config'] =$pCfg
+$pages['Config'] = $pCfg
 
-# ---- PAGE 7: UPDATES ----
 $pUpd = New-Object System.Windows.Forms.FlowLayoutPanel
-$pUpd.Padding = New-Object System.Drawing.Padding(6)$pUpd.Controls.Add((New-OnexButton 'Ouvrir Windows Update' 240 40 { Start-Process 'ms-settings:windowsupdate' }))
-$pUpd.Controls.Add((New-OnexButton 'Verifier mises a jour' 240 40 {$d = Get-OnexDashboardData
+$pUpd.Padding = New-Object System.Drawing.Padding(6)
+$pUpd.Controls.Add((New-OnexButton 'Ouvrir Windows Update' 240 40 { Start-Process 'ms-settings:windowsupdate' }))
+$pUpd.Controls.Add((New-OnexButton 'Verifier mises a jour' 240 40 {
+    $d = Get-OnexDashboardData
     Write-OnexLog "Windows Update : $($d['Windows Update'])" 'INFO'
 }))
-$pUpd.Controls.Add((New-OnexButton 'Reinitialiser WU' 240 40 { Invoke-RepairStep 'WU_RESET' }))$pUpd.Controls.Add((New-OnexButton 'WinGet Upgrade All' 240 40 {
+$pUpd.Controls.Add((New-OnexButton 'Reinitialiser WU' 240 40 { Invoke-RepairStep 'WU_RESET' }))
+$pUpd.Controls.Add((New-OnexButton 'WinGet Upgrade All' 240 40 {
     if (Test-WingetAvailable) { Invoke-ExternalCommand 'winget.exe' @('upgrade','--all','--silent') 'WinGet Upgrade All' }
 }))
-$pages['Updates'] =$pUpd
+$pages['Updates'] = $pUpd
 
-# ---- PAGE 8: TOOLS ----
 $pTools = New-Object System.Windows.Forms.FlowLayoutPanel
 $pTools.Padding = New-Object System.Drawing.Padding(6)
 @(
@@ -858,10 +865,10 @@ $pTools.Padding = New-Object System.Drawing.Padding(6)
     @{T='Informations systeme'; C='msinfo32.exe'},
     @{T='Nettoyage disque'; C='cleanmgr.exe'}
 ) | ForEach-Object {
-    $cmd =$_.C
+    $cmd = $_.C
     $pTools.Controls.Add((New-OnexButton $_.T 230 40 ([scriptblock]::Create("Start-Process '$cmd'"))))
 }
-$pages['Tools'] =$pTools
+$pages['Tools'] = $pTools
 
 $navButtons['Dashboard'].PerformClick()
 Write-OnexLog "$($Global:OnexConfig.Name) v$($Global:OnexConfig.Version) initialise. Journal : $($Global:OnexConfig.LogFile)" 'OK'

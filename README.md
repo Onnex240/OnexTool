@@ -14,7 +14,7 @@ OnexTool est un outil PowerShell tout-en-un conçu pour debloat, optimiser, nett
 Ouvre PowerShell en administrateur et exécute :
 
 powershell
-irm https://raw.githubusercontent.com/TON-PSEUDO/OnexTool/main/win.ps1 | iex
+irm https://raw.githubusercontent.com/Onnex240/OnexTool/main/win.ps1 | iex
 
 ⚠️ Avertissement
 

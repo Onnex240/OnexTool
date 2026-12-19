@@ -772,7 +772,9 @@ function Add-ActionGrid {
     param([System.Windows.Forms.Panel]$Panel,[array]$Actions,[int]$StartY=80)
     $x=10;$y=$StartY;$w=250;$h=64;$col=0
     foreach ($item in $Actions) {
-        $button = New-OnexButton -Text $item.Name -Action $item.Action -Location (New-Object System.Drawing.Point($x,$y)) -Size (New-Object System.Drawing.Size($w,$h)) -Primary:$item.Primary -Sensitive:$item.Sensitive
+        $primary = if ($item.ContainsKey('Primary')) { [bool]$item['Primary'] } else { $false }
+        $sensitive = if ($item.ContainsKey('Sensitive')) { [bool]$item['Sensitive'] } else { $false }
+        $button = New-OnexButton -Text $item.Name -Action $item.Action -Location (New-Object System.Drawing.Point($x,$y)) -Size (New-Object System.Drawing.Size($w,$h)) -Primary:$primary -Sensitive:$sensitive
         $Panel.Controls.Add($button)
         $col++
         if ($col -ge 3) { $col=0;$x=10;$y=$y+$h+10 } else { $x=$x+$w+12 }

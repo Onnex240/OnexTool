@@ -6,6 +6,12 @@ Version 4.0 PRO | Windows 10 / Windows 11 | Windows PowerShell 5.1
 #>
 $ErrorActionPreference = 'Stop'
 
+if ($env:OS -ne 'Windows_NT' -or $PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion.Major -ne 5) {
+    Write-Host 'OnexTool nécessite Windows PowerShell 5.1 (powershell.exe), pas PowerShell 7 ni pwsh.' -ForegroundColor Red
+    exit 1
+}
+
+$script:ScriptPath = $PSCommandPath
 $script:AppName = 'ONEXTOOL'
 $script:Version = '4.0 PRO'
 $script:DataRoot = Join-Path $env:ProgramData 'OnexTool'
@@ -50,15 +56,23 @@ function Test-Administrator {
 }
 
 function Start-Elevated {
-    if ([string]::IsNullOrWhiteSpace($PSCommandPath) -or -not (Test-Path -LiteralPath $PSCommandPath)) {
+    if ([string]::IsNullOrWhiteSpace($script:ScriptPath) -or -not (Test-Path -LiteralPath $script:ScriptPath)) {
         [System.Windows.Forms.MessageBox]::Show(
-            'Lance le fichier win.ps1 depuis ton PC pour demander les droits administrateur.',
+            "Le script doit être téléchargé puis lancé depuis un fichier local.`r`n`r`nN'utilise pas : irm ... | iex`r`nConsulte la commande de lancement fournie avec OnexTool.",
             $script:AppName, 'OK', 'Warning'
         ) | Out-Null
         exit 1
     }
-    $argsLine = '-NoProfile -ExecutionPolicy Bypass -File "{0}"' -f $PSCommandPath
-    Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argsLine
+    $quotedPath = '"{0}"' -f $script:ScriptPath
+    $argsLine = '-NoProfile -ExecutionPolicy Bypass -File {0}' -f $quotedPath
+    try {
+        Start-Process -FilePath "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -Verb RunAs -ArgumentList $argsLine -ErrorAction Stop | Out-Null
+    } catch {
+        [System.Windows.Forms.MessageBox]::Show(
+            ('Impossible de demander les droits administrateur : ' + $_.Exception.Message),
+            $script:AppName, 'OK', 'Error'
+        ) | Out-Null
+    }
     exit
 }
 
@@ -144,6 +158,12 @@ function Get-SystemInfo {
     }
 }
 
+function Set-RegistryDword {
+    param([Parameter(Mandatory=$true)][string]$Path,[Parameter(Mandatory=$true)][string]$Name,[Parameter(Mandatory=$true)][int]$Value)
+    if (-not (Test-Path -LiteralPath $Path)) { New-Item -Path $Path -Force | Out-Null }
+    New-ItemProperty -LiteralPath $Path -Name $Name -PropertyType DWord -Value $Value -Force -ErrorAction Stop | Out-Null
+}
+
 function Invoke-ToolAction {
     param([string]$Action)
 
@@ -189,8 +209,8 @@ function Invoke-ToolAction {
         }
         'network' {
             Invoke-Logged 'Diagnostic reseau' {
-                (ipconfig /all | Out-String) | Write-Log
-                (Test-NetConnection 1.1.1.1 -Port 443 | Format-List | Out-String) | Write-Log
+                Write-Log (ipconfig /all | Out-String)
+                Write-Log (Test-NetConnection 1.1.1.1 -Port 443 | Format-List | Out-String)
             }
         }
         'wu-reset' {
@@ -220,24 +240,21 @@ function Invoke-ToolAction {
         'game-on' {
             Invoke-Logged 'Game Mode ON' {
                 $key = 'HKCU:\Software\Microsoft\GameBar'
-                New-Item $key -Force | Out-Null
-                Set-ItemProperty $key AutoGameModeEnabled -Type DWord -Value 1
-                Set-ItemProperty $key AllowAutoGameMode -Type DWord -Value 1
+                Set-RegistryDword -Path $key -Name 'AutoGameModeEnabled' -Value 1
+                Set-RegistryDword -Path $key -Name 'AllowAutoGameMode' -Value 1
             }
         }
         'game-off' {
             Invoke-Logged 'Game Mode OFF' {
                 $key = 'HKCU:\Software\Microsoft\GameBar'
-                New-Item $key -Force | Out-Null
-                Set-ItemProperty $key AutoGameModeEnabled -Type DWord -Value 0
-                Set-ItemProperty $key AllowAutoGameMode -Type DWord -Value 0
+                Set-RegistryDword -Path $key -Name 'AutoGameModeEnabled' -Value 0
+                Set-RegistryDword -Path $key -Name 'AllowAutoGameMode' -Value 0
             }
         }
         'visual' {
             Invoke-Logged 'Effets visuels performance' {
                 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects'
-                New-Item $key -Force | Out-Null
-                Set-ItemProperty $key VisualFXSetting -Type DWord -Value 2
+                Set-RegistryDword -Path $key -Name 'VisualFXSetting' -Value 2
             }
         }
         'startup' { Start-Process 'ms-settings:startupapps' }
@@ -252,13 +269,13 @@ function Invoke-ToolAction {
         'defender' {
             Invoke-Logged 'Etat Defender' {
                 if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
-                    (Get-MpComputerStatus | Format-List | Out-String) | Write-Log
+                    Write-Log (Get-MpComputerStatus | Format-List | Out-String)
                 } else { throw 'Cmdlets Defender indisponibles.' }
             }
         }
         'tpm' {
             Invoke-Logged 'Diagnostic TPM / Secure Boot' {
-                try { (Get-Tpm | Format-List | Out-String) | Write-Log } catch { Write-Log $_.Exception.Message 'WARN' }
+                try { Write-Log (Get-Tpm | Format-List | Out-String) } catch { Write-Log $_.Exception.Message 'WARN' }
                 try { Write-Log ("Secure Boot : {0}" -f (Confirm-SecureBootUEFI)) } catch { Write-Log 'Secure Boot indisponible ou mode Legacy.' 'WARN' }
                 try { Write-Log ("Firmware : {0}" -f (Get-ComputerInfo -Property BiosFirmwareType).BiosFirmwareType) } catch {}
             }
@@ -521,7 +538,7 @@ function Show-Page {
 # Interface principale - responsive, centrée et redimensionnable
 # ---------------------------------------------------------------------------
 
-if (-not (Test-Administrator)) { Start-Elevated }
+if (-not (Test-Administrator) -and $env:ONEXTOOL_SELFTEST -ne '1') { Start-Elevated }
 
 $script:Form = New-Object System.Windows.Forms.Form
 $script:Form.Text = "ONEXTOOL  |  WINDOWS UTILITY TOOLKIT  |  $script:Version"
@@ -631,9 +648,11 @@ $script:Status.ForeColor = [System.Drawing.Color]::FromArgb(160,177,199)
 $footer.Controls.Add($script:Status)
 $script:Progress = New-Object System.Windows.Forms.ProgressBar
 $script:Progress.Size = New-Object System.Drawing.Size(190,13)
-$script:Progress.Location = New-Object System.Drawing.Point(($main.ClientSize.Width - 215),14)
+$script:Progress.Location = New-Object System.Drawing.Point(($footer.ClientSize.Width - 210),14)
 $script:Progress.Anchor = 'Top,Right'
 $footer.Controls.Add($script:Progress)
+# Garantit que les panneaux Dock ne recouvrent pas la navigation latérale.
+$side.BringToFront()
 
 $resizePage = {
     if ($null -eq $work -or $null -eq $script:PageBody) { return }
@@ -652,6 +671,7 @@ $resizePage = {
     }
 }
 $work.Add_Resize($resizePage)
+$footer.Add_Resize({ if ($null -ne $script:Progress) { $script:Progress.Left = [Math]::Max(12, ($footer.ClientSize.Width - $script:Progress.Width - 18)) } })
 $script:Form.Add_Shown({
     & $resizePage
     Write-Log "OnexTool $script:Version demarre." 'SUCCESS'
@@ -675,4 +695,27 @@ $script:Form.Add_Shown({
 })
 $script:Form.Add_Resize({ & $resizePage })
 $script:Form.Add_FormClosing({ Write-Log 'Fermeture OnexTool.' })
+
+# Test automatique Windows : construit chaque page et vérifie le redimensionnement
+# sans afficher de fenêtre ni modifier le système.
+if ($env:ONEXTOOL_SELFTEST -eq '1') {
+    try {
+        foreach ($pageName in $pages) {
+            Show-Page -Page $pageName
+            & $resizePage
+            [System.Windows.Forms.Application]::DoEvents()
+        }
+        $script:Form.Opacity = 0.0
+        $script:Form.Show()
+        [System.Windows.Forms.Application]::DoEvents()
+        $script:Form.Close()
+        $script:Form.Dispose()
+        Write-Output 'ONEXTOOL_SELFTEST_OK'
+        exit 0
+    } catch {
+        Write-Error ('ONEXTOOL_SELFTEST_FAILED: ' + $_.Exception.ToString())
+        exit 1
+    }
+}
+
 [void]$script:Form.ShowDialog()

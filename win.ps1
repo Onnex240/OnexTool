@@ -2,7 +2,7 @@
 # Compatible Windows 10/11 - Windows PowerShell 5.1 uniquement
 <#
 ONEXTOOL - Windows Utility Toolkit
-Version 2.0.7 | Windows 10 / Windows 11 | Windows PowerShell 5.1
+Version 2.0.8 | Windows 10 / Windows 11 | Windows PowerShell 5.1
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -19,7 +19,7 @@ $script:ScriptSource = if ($PSCommandPath -and (Test-Path -LiteralPath $PSComman
 }
 $script:ElevatedTempPath = $null
 $script:AppName = 'ONEXTOOL'
-$script:Version = '2.0.7'
+$script:Version = '2.0.8'
 $script:DataRoot = Join-Path $env:LOCALAPPDATA 'OnexTool'
 $script:LogPath = Join-Path $script:DataRoot 'Logs\OnexTool.log'
 $script:RegistryBackupPath = Join-Path $script:DataRoot 'Backups\Registry'
@@ -133,6 +133,16 @@ function Get-ThemeColor {
         'Text' { return [System.Drawing.Color]::FromArgb(243,243,243) }
         'Muted' { return [System.Drawing.Color]::FromArgb(176,176,176) }
     }
+}
+
+function Get-AccentTintColor {
+    $accent = Get-ThemeColor 'Accent'
+    $surface = Get-ThemeColor 'Surface'
+    $weight = 0.16
+    $red = [int][Math]::Round($surface.R + (($accent.R - $surface.R) * $weight))
+    $green = [int][Math]::Round($surface.G + (($accent.G - $surface.G) * $weight))
+    $blue = [int][Math]::Round($surface.B + (($accent.B - $surface.B) * $weight))
+    return [System.Drawing.Color]::FromArgb($red,$green,$blue)
 }
 
 Initialize-AppSettings
@@ -1623,7 +1633,7 @@ function Set-ControlTheme {
             $Control.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::Empty
         }
     } elseif ($Control -is [System.Windows.Forms.Panel]) {
-        if ($Control.Tag -eq 'InfoCard') { $Control.BackColor = Get-ThemeColor 'Surface' }
+        if ($Control.Tag -eq 'InfoCard') { $Control.BackColor = Get-ThemeColor 'Background' }
         elseif ($Control.Tag -eq 'AccentMark') { $Control.BackColor = Get-ThemeColor 'Accent' }
         elseif ($Control -eq $script:SidePanel -or $Control -eq $script:TopBar -or $Control -eq $script:Footer) { $Control.BackColor = Get-ThemeColor 'Header' }
         elseif ($Control -eq $script:ActionPanel) { $Control.BackColor = [System.Drawing.Color]::Transparent }
@@ -1662,13 +1672,14 @@ function Apply-UiTheme {
     }
     if ($null -ne $script:ActionPanel) {
         foreach ($button in $script:ActionPanel.Controls | Where-Object { $_ -is [System.Windows.Forms.Button] }) {
-            $button.Image = New-OnexIconBitmap -Name (Get-ActionIconName ([string]$button.Tag)) -Size 22 -Color $accent
+            $button.Image = New-IconBadgeBitmap -Name (Get-ActionIconName ([string]$button.Tag)) -Color $accent
         }
     }
     if ($null -ne $script:PageBody) {
         $sectionIcon = $script:PageBody.Controls['SectionIcon']
         if ($null -ne $sectionIcon) {
-            $sectionIcon.Image = New-OnexIconBitmap -Name (Get-PageIconName $script:CurrentPage) -Size 28 -Color $accent
+            $sectionIcon.Image = New-IconBadgeBitmap -Name (Get-PageIconName $script:CurrentPage) -Color $accent
+            $sectionIcon.BackColor = [System.Drawing.Color]::Transparent
         }
     }
     if ($null -ne $script:ActionPanel) {
@@ -2989,6 +3000,31 @@ function Get-ActionIconName {
     return 'Tools'
 }
 
+function New-IconBadgeBitmap {
+    param([string]$Name,[System.Drawing.Color]$Color = [System.Drawing.Color]::Empty)
+    if ($Color.IsEmpty) { $Color = Get-ThemeColor 'Accent' }
+    $size = 38
+    $tint = Get-AccentTintColor
+    $key = 'Badge|{0}|{1}|{2}|{3}' -f $Name,$size,$Color.ToArgb(),$tint.ToArgb()
+    if ($script:IconCache.ContainsKey($key)) { return $script:IconCache[$key] }
+
+    $bitmap = New-Object System.Drawing.Bitmap($size,$size)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+    $tintBrush = New-Object System.Drawing.SolidBrush($tint)
+    $glyph = New-OnexIconBitmap -Name $Name -Size 20 -Color $Color
+    try {
+        $graphics.FillEllipse($tintBrush,1,1,36,36)
+        $graphics.DrawImage($glyph,9,9,20,20)
+    } finally {
+        $tintBrush.Dispose()
+        $graphics.Dispose()
+    }
+    $script:IconCache[$key] = $bitmap
+    return $bitmap
+}
+
 function New-ToolButton {
     param([string]$Text,[string]$Action,[int]$X = 0,[int]$Y = 0,[int]$W = 280)
     $b = New-Object System.Windows.Forms.Button
@@ -2998,7 +3034,7 @@ function New-ToolButton {
     $margin = if ($script:Settings.Compact) { 6 } else { 8 }
     $b.Size = New-Object System.Drawing.Size($W,$height)
     $b.Margin = New-Object System.Windows.Forms.Padding($margin)
-    $b.Image = New-OnexIconBitmap -Name (Get-ActionIconName $Action) -Size 22 -Color (Get-ThemeColor 'Accent')
+    $b.Image = New-IconBadgeBitmap -Name (Get-ActionIconName $Action) -Color (Get-ThemeColor 'Accent')
     $b.ImageAlign = 'MiddleLeft'
     $b.TextImageRelation = 'ImageBeforeText'
     $b.FlatStyle = 'Flat'
@@ -3010,7 +3046,7 @@ function New-ToolButton {
     $b.Font = New-Object System.Drawing.Font('Segoe UI',9,[System.Drawing.FontStyle]::Bold)
     $b.TextAlign = 'MiddleLeft'
     $b.AutoEllipsis = $true
-    $b.Padding = New-Object System.Windows.Forms.Padding(14,0,28,0)
+    $b.Padding = New-Object System.Windows.Forms.Padding(12,0,28,0)
     $b.Cursor = [System.Windows.Forms.Cursors]::Hand
     $b.FlatAppearance.MouseDownBackColor = Get-ThemeColor 'Accent'
     $b.Add_Paint([System.Windows.Forms.PaintEventHandler]{
@@ -3097,61 +3133,77 @@ function New-SectionTitle {
     }
     $icon = New-Object System.Windows.Forms.PictureBox
     $icon.Name = 'SectionIcon'
-    $icon.Location = New-Object System.Drawing.Point(4,4)
-    $icon.Size = New-Object System.Drawing.Size(32,32)
+    $icon.Location = New-Object System.Drawing.Point(2,2)
+    $icon.Size = New-Object System.Drawing.Size(40,40)
     $icon.SizeMode = 'Zoom'
     $icon.BackColor = [System.Drawing.Color]::Transparent
-    $icon.Image = New-OnexIconBitmap -Name (Get-PageIconName $script:CurrentPage) -Size 28 -Color (Get-ThemeColor 'Accent')
+    $icon.Image = New-IconBadgeBitmap -Name (Get-PageIconName $script:CurrentPage) -Color (Get-ThemeColor 'Accent')
     $script:PageBody.Controls.Add($icon)
     $t = New-Object System.Windows.Forms.Label
     $t.Text = $Text
     $t.Name = 'SectionTitle'
     $t.AutoSize = $false
     $t.AutoEllipsis = $true
-    $t.Size = New-Object System.Drawing.Size([Math]::Max(200,($script:PageBody.ClientSize.Width - 48)),38)
+    $t.Size = New-Object System.Drawing.Size([Math]::Max(200,($script:PageBody.ClientSize.Width - 64)),34)
     $t.ForeColor = Get-ThemeColor 'Text'
-    $t.Font = New-Object System.Drawing.Font('Segoe UI',18,[System.Drawing.FontStyle]::Bold)
-    $t.Location = New-Object System.Drawing.Point(44,4)
+    $t.Font = New-Object System.Drawing.Font('Segoe UI',20,[System.Drawing.FontStyle]::Bold)
+    $t.Location = New-Object System.Drawing.Point(52,2)
     $script:PageBody.Controls.Add($t)
     if ($Sub) {
         $s = New-Object System.Windows.Forms.Label
         $s.Text = $Sub
         $s.Name = 'SectionSubtitle'
-        $s.AutoSize = $true
+        $s.AutoSize = $false
         $s.ForeColor = Get-ThemeColor 'Muted'
-        $s.Font = New-Object System.Drawing.Font('Segoe UI',9)
-        $s.Location = New-Object System.Drawing.Point(7,43)
+        $s.Font = New-Object System.Drawing.Font('Segoe UI',9,[System.Drawing.FontStyle]::Regular)
+        $s.AutoEllipsis = $true
+        $s.Size = New-Object System.Drawing.Size([Math]::Max(200,($script:PageBody.ClientSize.Width - 64)),24)
+        $s.Location = New-Object System.Drawing.Point(52,39)
         $script:PageBody.Controls.Add($s)
     }
 }
 
 function New-InfoCard {
-    param([string]$Name,[string]$Value,[int]$Width = 270)
+    param([string]$Name,[string]$Value,[int]$Width = 320)
     $card = New-Object System.Windows.Forms.Panel
-    $card.Size = New-Object System.Drawing.Size($Width,88)
-    $card.Margin = New-Object System.Windows.Forms.Padding(7)
+    $card.Size = New-Object System.Drawing.Size($Width,108)
+    $card.Margin = New-Object System.Windows.Forms.Padding(8)
     $card.Tag = 'InfoCard'
     $card.Name = $Name
-    $card.BackColor = Get-ThemeColor 'Surface'
+    $card.BackColor = Get-ThemeColor 'Background'
     $card.Add_Paint([System.Windows.Forms.PaintEventHandler]{
         param($sender, $eventArgs)
+        $graphics = $eventArgs.Graphics
+        $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $radius = 12
+        $path = New-Object System.Drawing.Drawing2D.GraphicsPath
+        $surfaceBrush = New-Object System.Drawing.SolidBrush((Get-ThemeColor 'Surface'))
+        $tintBrush = New-Object System.Drawing.SolidBrush((Get-AccentTintColor))
         $border = New-Object System.Drawing.Pen((Get-ThemeColor 'Border'))
-        $accentBrush = New-Object System.Drawing.SolidBrush((Get-ThemeColor 'Accent'))
         try {
-            $eventArgs.Graphics.DrawRectangle($border,0,0,($sender.Width - 1),($sender.Height - 1))
-            $eventArgs.Graphics.FillRectangle($accentBrush,0,8,3,($sender.Height - 16))
+            $path.AddArc(1,1,$radius,$radius,180,90)
+            $path.AddArc(($sender.Width - $radius - 2),1,$radius,$radius,270,90)
+            $path.AddArc(($sender.Width - $radius - 2),($sender.Height - $radius - 2),$radius,$radius,0,90)
+            $path.AddArc(1,($sender.Height - $radius - 2),$radius,$radius,90,90)
+            $path.CloseFigure()
+            $graphics.FillPath($surfaceBrush,$path)
+            $graphics.DrawPath($border,$path)
+            $graphics.FillEllipse($tintBrush,14,13,34,34)
+            $graphics.DrawLine($border,14,54,($sender.Width - 14),54)
         } finally {
+            $path.Dispose()
+            $surfaceBrush.Dispose()
+            $tintBrush.Dispose()
             $border.Dispose()
-            $accentBrush.Dispose()
         }
     })
     $icon = New-Object System.Windows.Forms.PictureBox
     $icon.Name = 'CardIcon'
-    $icon.Location = New-Object System.Drawing.Point(14,12)
-    $icon.Size = New-Object System.Drawing.Size(18,18)
+    $icon.Location = New-Object System.Drawing.Point(21,20)
+    $icon.Size = New-Object System.Drawing.Size(20,20)
     $icon.SizeMode = 'Zoom'
     $icon.BackColor = [System.Drawing.Color]::Transparent
-    $icon.Image = New-OnexIconBitmap -Name (Get-InfoCardIconName $Name) -Size 16 -Color (Get-ThemeColor 'Accent')
+    $icon.Image = New-OnexIconBitmap -Name (Get-InfoCardIconName $Name) -Size 18 -Color (Get-ThemeColor 'Accent')
     $card.Controls.Add($icon)
     $nameLabel = New-Object System.Windows.Forms.Label
     $nameLabel.Text = switch ($Name) {
@@ -3161,17 +3213,18 @@ function New-InfoCard {
         default { $Name }
     }
     $nameLabel.Name = 'CardTitle'
-    $nameLabel.Location = New-Object System.Drawing.Point(38,12)
-    $nameLabel.Size = New-Object System.Drawing.Size(($Width - 50),20)
+    $nameLabel.Text = $nameLabel.Text.ToUpperInvariant()
+    $nameLabel.Location = New-Object System.Drawing.Point(58,14)
+    $nameLabel.Size = New-Object System.Drawing.Size(($Width - 72),22)
     $nameLabel.ForeColor = Get-ThemeColor 'Muted'
-    $nameLabel.Font = New-Object System.Drawing.Font('Segoe UI',8,[System.Drawing.FontStyle]::Bold)
+    $nameLabel.Font = New-Object System.Drawing.Font('Segoe UI',8.5,[System.Drawing.FontStyle]::Bold)
     $valueLabel = New-Object System.Windows.Forms.Label
     $valueLabel.Text = $Value
     $valueLabel.Name = 'CardValue'
-    $valueLabel.Location = New-Object System.Drawing.Point(15,36)
-    $valueLabel.Size = New-Object System.Drawing.Size(($Width - 28),42)
+    $valueLabel.Location = New-Object System.Drawing.Point(14,61)
+    $valueLabel.Size = New-Object System.Drawing.Size(($Width - 28),38)
     $valueLabel.ForeColor = Get-ThemeColor 'Text'
-    $valueLabel.Font = New-Object System.Drawing.Font('Segoe UI',9,[System.Drawing.FontStyle]::Bold)
+    $valueLabel.Font = New-Object System.Drawing.Font('Segoe UI',10,[System.Drawing.FontStyle]::Bold)
     $valueLabel.AutoEllipsis = $true
     $card.Controls.Add($nameLabel)
     $card.Controls.Add($valueLabel)
@@ -3388,7 +3441,7 @@ function Show-Page {
                 $info = Get-SystemInfo
                 $script:ActionPanel.Location = New-Object System.Drawing.Point(0,82)
                 foreach ($prop in $info.PSObject.Properties) {
-                    $script:ActionPanel.Controls.Add((New-InfoCard $prop.Name ([string]$prop.Value) 270))
+                    $script:ActionPanel.Controls.Add((New-InfoCard $prop.Name ([string]$prop.Value) 320))
                 }
                 $script:ActionPanel.Controls.Add((New-ToolButton 'Creer un point de restauration' 'restore' 0 0 280))
                 $script:ActionPanel.Controls.Add((New-ToolButton 'Ouvrir Windows Update' 'windowsupdate' 0 0 280))
@@ -3663,7 +3716,7 @@ $brand.Font = New-Object System.Drawing.Font('Segoe UI',12,[System.Drawing.FontS
 $side.Controls.Add($brand)
 $versionLabel = New-Object System.Windows.Forms.Label
 $versionLabel.Name = 'VersionLabel'
-$versionLabel.Text = "WINDOWS UTILITY TOOLKIT $([char]0x2022) VERSION 2.0.7"
+$versionLabel.Text = "WINDOWS UTILITY TOOLKIT $([char]0x2022) VERSION 2.0.8"
 $versionLabel.Location = New-Object System.Drawing.Point(20,72)
 $versionLabel.Size = New-Object System.Drawing.Size(190,16)
 $versionLabel.ForeColor = Get-ThemeColor 'Muted'
@@ -3809,6 +3862,12 @@ $resizePage = {
     $script:PageBody.Width = $target
     $script:PageBody.Height = [Math]::Max(560, ($work.ClientSize.Height - 16))
     $script:PageBody.Left = [Math]::Max(12, [int](($work.ClientSize.Width - $target) / 2))
+    foreach ($headerName in @('SectionTitle','SectionSubtitle')) {
+        $header = $script:PageBody.Controls[$headerName]
+        if ($null -ne $header) {
+            $header.Width = [Math]::Max(200,($script:PageBody.ClientSize.Width - 64))
+        }
+    }
     if ($null -ne $script:ActionPanel -and -not $script:ActionPanel.IsDisposed) {
         $script:ActionPanel.Width = [Math]::Max(640, ($target - 8))
         $script:ActionPanel.Height = [Math]::Max(430, ($script:PageBody.ClientSize.Height - 100))
@@ -3932,12 +3991,19 @@ if ($env:ONEXTOOL_SELFTEST -eq '1') {
                     if ($null -eq $cardIcon -or -not (Test-OnexIconBitmap -Bitmap $cardIcon.Image)) {
                         throw 'Une carte systeme ne contient pas de pictogramme.'
                     }
+                    if ($card.Width -lt 300 -or $card.Height -lt 100 -or
+                        $card.Controls['CardValue'].Top -le $card.Controls['CardTitle'].Bottom) {
+                        throw 'Une carte systeme ne respecte pas la nouvelle hierarchie visuelle.'
+                    }
                 }
             }
             $visibleActions = @($script:ActionPanel.Controls | Where-Object { $_ -is [System.Windows.Forms.Button] } | ForEach-Object { [string]$_.Tag } | Sort-Object -Unique)
             foreach ($actionButton in $script:ActionPanel.Controls | Where-Object { $_ -is [System.Windows.Forms.Button] }) {
                 if (-not (Test-OnexIconBitmap -Bitmap $actionButton.Image)) {
                     throw "Pictogramme d''action absent pour '$($actionButton.Tag)' sur la page $pageName."
+                }
+                if ($actionButton.Image.Width -ne 38 -or $actionButton.Image.Height -ne 38) {
+                    throw "Badge d''action invalide pour '$($actionButton.Tag)' sur la page $pageName."
                 }
             }
             if ($pageName -in @('Tweaks','Cleaner','Gaming','Network','System','Tools','Settings') -and $visibleActions.Count -lt 20) {

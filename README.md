@@ -4,7 +4,7 @@
 
 One Tool. One Windows. Better Performance.
 
-OnexTool 2.0 est un utilitaire PowerShell en un seul fichier, pour Windows 10 et 11. Il utilise Windows PowerShell 5.1 et les composants intégrés à Windows. WinGet est nécessaire uniquement pour les opérations de gestion de paquets.
+OnexTool 2.0.1 est un utilitaire PowerShell en un seul fichier, pour Windows 10 et 11. Il utilise Windows PowerShell 5.1 et les composants intégrés à Windows. WinGet est nécessaire uniquement pour les opérations de gestion de paquets.
 
 ## Lancement
 
@@ -14,7 +14,7 @@ Dans Windows PowerShell 5.1, exécutez :
 irm https://raw.githubusercontent.com/Onnex240/OnexTool/main/win.ps1 | iex
 ```
 
-Le script demande les droits administrateur par UAC. Il peut aussi être enregistré sous `win.ps1` et lancé localement. Vérifiez tout script téléchargé avant de l’exécuter. Comme un script exécuté par `iex` n’a pas de chemin de fichier à relancer, la relance UAC récupère alors la même URL officielle GitHub dans un fichier temporaire et valide sa syntaxe et ses fonctions principales avant de l’ouvrir.
+Cette commande récupère directement la version actuellement publiée dans `main`; elle n’est pas épinglée à une ancienne release. Les tags GitHub restent des instantanés immuables. Le script demande les droits administrateur par UAC. Il peut aussi être enregistré sous `win.ps1` et lancé localement. Vérifiez tout script téléchargé avant de l’exécuter. Comme un script exécuté par `iex` n’a pas de chemin de fichier à relancer, la relance UAC récupère alors la même URL officielle GitHub dans un fichier temporaire et valide sa syntaxe et ses fonctions principales avant de l’ouvrir.
 
 ## Fonctionnalités
 

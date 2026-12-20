@@ -2,7 +2,7 @@
 # Compatible Windows 10/11 - Windows PowerShell 5.1 uniquement
 <#
 ONEXTOOL - Windows Utility Toolkit
-Version 2.0 | Windows 10 / Windows 11 | Windows PowerShell 5.1
+Version 2.0.1 | Windows 10 / Windows 11 | Windows PowerShell 5.1
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -19,7 +19,7 @@ $script:ScriptSource = if ($PSCommandPath -and (Test-Path -LiteralPath $PSComman
 }
 $script:ElevatedTempPath = $null
 $script:AppName = 'ONEXTOOL'
-$script:Version = '2.0'
+$script:Version = '2.0.1'
 $script:DataRoot = Join-Path $env:LOCALAPPDATA 'OnexTool'
 $script:LogPath = Join-Path $script:DataRoot 'Logs\OnexTool.log'
 $script:RegistryBackupPath = Join-Path $script:DataRoot 'Backups\Registry'
@@ -2983,7 +2983,7 @@ $brand.ForeColor = [System.Drawing.Color]::White
 $brand.Font = New-Object System.Drawing.Font('Segoe UI',11,[System.Drawing.FontStyle]::Bold)
 $side.Controls.Add($brand)
 $versionLabel = New-Object System.Windows.Forms.Label
-$versionLabel.Text = 'VERSION 2.0  •  WINDOWS 10 / 11'
+$versionLabel.Text = 'VERSION 2.0.1  •  WINDOWS 10 / 11'
 $versionLabel.Location = New-Object System.Drawing.Point(20,82)
 $versionLabel.Size = New-Object System.Drawing.Size(190,20)
 $versionLabel.ForeColor = [System.Drawing.Color]::FromArgb(100,135,175)

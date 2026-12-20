@@ -2,7 +2,7 @@
 # Compatible Windows 10/11 - Windows PowerShell 5.1 uniquement
 <#
 ONEXTOOL - Windows Utility Toolkit
-Version 2.0.6 | Windows 10 / Windows 11 | Windows PowerShell 5.1
+Version 2.0.7 | Windows 10 / Windows 11 | Windows PowerShell 5.1
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -19,7 +19,7 @@ $script:ScriptSource = if ($PSCommandPath -and (Test-Path -LiteralPath $PSComman
 }
 $script:ElevatedTempPath = $null
 $script:AppName = 'ONEXTOOL'
-$script:Version = '2.0.6'
+$script:Version = '2.0.7'
 $script:DataRoot = Join-Path $env:LOCALAPPDATA 'OnexTool'
 $script:LogPath = Join-Path $script:DataRoot 'Logs\OnexTool.log'
 $script:RegistryBackupPath = Join-Path $script:DataRoot 'Backups\Registry'
@@ -1660,6 +1660,11 @@ function Apply-UiTheme {
     foreach ($button in $script:NavButtons) {
         $button.Image = New-OnexIconBitmap -Name (Get-PageIconName ([string]$button.Tag)) -Size 18 -Color $accent
     }
+    if ($null -ne $script:ActionPanel) {
+        foreach ($button in $script:ActionPanel.Controls | Where-Object { $_ -is [System.Windows.Forms.Button] }) {
+            $button.Image = New-OnexIconBitmap -Name (Get-ActionIconName ([string]$button.Tag)) -Size 22 -Color $accent
+        }
+    }
     if ($null -ne $script:PageBody) {
         $sectionIcon = $script:PageBody.Controls['SectionIcon']
         if ($null -ne $sectionIcon) {
@@ -2970,15 +2975,32 @@ function New-Label {
     return $label
 }
 
+function Get-ActionIconName {
+    param([string]$Action)
+    if ($Action -match '^(clean-|temp$|shader$|disk-analysis$)') { return 'Cleaner' }
+    if ($Action -match '^(net-|dns$|winsock$|network)') { return 'Network' }
+    if ($Action -match '^(gaming-|game-|gpu-|riot-)') { return 'Gaming' }
+    if ($Action -match '^custom-') { return 'Palette' }
+    if ($Action -match '^(settings-|profile-)') { return 'Settings' }
+    if ($Action -match '^(winget-|install:|dotnet|directx-download)') { return 'Install' }
+    if ($Action -match '^(windowsupdate|wu-|sfc$|dism-|chkdsk$|restore$|features)') { return 'Repair' }
+    if ($Action -match '^(system-|device$|sysinfo$|memory-test$)') { return 'System' }
+    if ($Action -match '^(tweak|visual|power-|startup$|app-background|telemetry|services-)') { return 'Sliders' }
+    return 'Tools'
+}
+
 function New-ToolButton {
-    param([string]$Text,[string]$Action,[int]$X = 0,[int]$Y = 0,[int]$W = 250)
+    param([string]$Text,[string]$Action,[int]$X = 0,[int]$Y = 0,[int]$W = 280)
     $b = New-Object System.Windows.Forms.Button
     $b.Text = Get-LocalizedActionText -Action $Action -Fallback $Text
     $b.Tag = $Action
-    $height = if ($script:Settings.Compact) { 46 } else { 54 }
-    $margin = if ($script:Settings.Compact) { 6 } else { 10 }
+    $height = if ($script:Settings.Compact) { 62 } else { 72 }
+    $margin = if ($script:Settings.Compact) { 6 } else { 8 }
     $b.Size = New-Object System.Drawing.Size($W,$height)
     $b.Margin = New-Object System.Windows.Forms.Padding($margin)
+    $b.Image = New-OnexIconBitmap -Name (Get-ActionIconName $Action) -Size 22 -Color (Get-ThemeColor 'Accent')
+    $b.ImageAlign = 'MiddleLeft'
+    $b.TextImageRelation = 'ImageBeforeText'
     $b.FlatStyle = 'Flat'
     $b.FlatAppearance.BorderSize = 1
     $b.FlatAppearance.BorderColor = Get-ThemeColor 'Border'
@@ -2986,17 +3008,32 @@ function New-ToolButton {
     $b.BackColor = Get-ThemeColor 'Surface'
     $b.ForeColor = Get-ThemeColor 'Text'
     $b.Font = New-Object System.Drawing.Font('Segoe UI',9,[System.Drawing.FontStyle]::Bold)
-    $b.TextAlign = 'MiddleCenter'
-    $b.Padding = New-Object System.Windows.Forms.Padding(8,0,8,0)
+    $b.TextAlign = 'MiddleLeft'
+    $b.AutoEllipsis = $true
+    $b.Padding = New-Object System.Windows.Forms.Padding(14,0,28,0)
     $b.Cursor = [System.Windows.Forms.Cursors]::Hand
-    $b.FlatAppearance.MouseDownBackColor = [System.Drawing.Color]::FromArgb(25,94,163)
+    $b.FlatAppearance.MouseDownBackColor = Get-ThemeColor 'Accent'
+    $b.Add_Paint([System.Windows.Forms.PaintEventHandler]{
+        param($sender, $eventArgs)
+        $hovered = $sender.ClientRectangle.Contains($sender.PointToClient([System.Windows.Forms.Control]::MousePosition))
+        $color = if ($hovered) { Get-ThemeColor 'Accent' } else { Get-ThemeColor 'Muted' }
+        $pen = New-Object System.Drawing.Pen($color,1.5)
+        try {
+            $x = $sender.Width - 16
+            $y = [int]($sender.Height / 2)
+            $eventArgs.Graphics.DrawLine($pen,($x - 3),($y - 4),$x,$y)
+            $eventArgs.Graphics.DrawLine($pen,$x,$y,($x - 3),($y + 4))
+        } finally { $pen.Dispose() }
+    })
     $b.Add_MouseEnter([System.EventHandler]{
         param($sender, $eventArgs)
         Set-ButtonHoverAnimation -Button $sender -Hover $true
+        $sender.Invalidate()
     })
     $b.Add_MouseLeave([System.EventHandler]{
         param($sender, $eventArgs)
         Set-ButtonHoverAnimation -Button $sender -Hover $false
+        $sender.Invalidate()
     })
     $b.Add_Click([System.EventHandler]{
         param($sender, $eventArgs)
@@ -3017,7 +3054,7 @@ function New-ToolButton {
 function Add-ButtonGrid {
     param([array]$Items,[int]$Y = 0)
     foreach ($item in $Items) {
-        $script:ActionPanel.Controls.Add((New-ToolButton ([string]$item[0]) ([string]$item[1]) 0 0 260))
+        $script:ActionPanel.Controls.Add((New-ToolButton ([string]$item[0]) ([string]$item[1]) 0 0 280))
     }
 }
 
@@ -3353,9 +3390,9 @@ function Show-Page {
                 foreach ($prop in $info.PSObject.Properties) {
                     $script:ActionPanel.Controls.Add((New-InfoCard $prop.Name ([string]$prop.Value) 270))
                 }
-                $script:ActionPanel.Controls.Add((New-ToolButton 'Creer un point de restauration' 'restore' 0 0 260))
-                $script:ActionPanel.Controls.Add((New-ToolButton 'Ouvrir Windows Update' 'windowsupdate' 0 0 260))
-                $script:ActionPanel.Controls.Add((New-ToolButton 'Gestionnaire de peripheriques' 'device' 0 0 260))
+                $script:ActionPanel.Controls.Add((New-ToolButton 'Creer un point de restauration' 'restore' 0 0 280))
+                $script:ActionPanel.Controls.Add((New-ToolButton 'Ouvrir Windows Update' 'windowsupdate' 0 0 280))
+                $script:ActionPanel.Controls.Add((New-ToolButton 'Gestionnaire de peripheriques' 'device' 0 0 280))
             } catch { New-Label $script:PageBody $_.Exception.Message 8 90 800 55 10 | Out-Null }
         }
         'Tweaks' {
@@ -3492,14 +3529,14 @@ function Show-Page {
             )
             $items = @(); foreach ($app in $apps) { $items += ,@("Installer $($app[0])","install:$($app[1])") }
             Add-ButtonGrid $items
-            $script:ActionPanel.Controls.Add((New-ToolButton 'Installer selection multiple du catalogue' 'winget-install-selected' 0 0 260))
-            $script:ActionPanel.Controls.Add((New-ToolButton 'Rechercher avec WinGet' 'winget-search' 0 0 260))
-            $script:ActionPanel.Controls.Add((New-ToolButton 'Afficher les applications installees' 'winget-list' 0 0 260))
-            $script:ActionPanel.Controls.Add((New-ToolButton 'Desinstaller par identifiant WinGet' 'winget-uninstall' 0 0 260))
-            $script:ActionPanel.Controls.Add((New-ToolButton 'Mettre a jour un paquet WinGet' 'winget-update-one' 0 0 260))
-            $script:ActionPanel.Controls.Add((New-ToolButton 'Mettre a jour toutes les applications' 'winget-upgrade' 0 0 260))
-            $script:ActionPanel.Controls.Add((New-ToolButton 'Installer .NET Framework 3.5' 'dotnet35' 0 0 260))
-            $script:ActionPanel.Controls.Add((New-ToolButton 'Telecharger DirectX officiel' 'directx-download' 0 0 260))
+            $script:ActionPanel.Controls.Add((New-ToolButton 'Installer selection multiple du catalogue' 'winget-install-selected' 0 0 280))
+            $script:ActionPanel.Controls.Add((New-ToolButton 'Rechercher avec WinGet' 'winget-search' 0 0 280))
+            $script:ActionPanel.Controls.Add((New-ToolButton 'Afficher les applications installees' 'winget-list' 0 0 280))
+            $script:ActionPanel.Controls.Add((New-ToolButton 'Desinstaller par identifiant WinGet' 'winget-uninstall' 0 0 280))
+            $script:ActionPanel.Controls.Add((New-ToolButton 'Mettre a jour un paquet WinGet' 'winget-update-one' 0 0 280))
+            $script:ActionPanel.Controls.Add((New-ToolButton 'Mettre a jour toutes les applications' 'winget-upgrade' 0 0 280))
+            $script:ActionPanel.Controls.Add((New-ToolButton 'Installer .NET Framework 3.5' 'dotnet35' 0 0 280))
+            $script:ActionPanel.Controls.Add((New-ToolButton 'Telecharger DirectX officiel' 'directx-download' 0 0 280))
         }
         'Config' {
             New-SectionTitle 'Configuration Windows' 'Activation via DISM ou les cmdlets Windows; compatibilite selon edition.'
@@ -3626,7 +3663,7 @@ $brand.Font = New-Object System.Drawing.Font('Segoe UI',12,[System.Drawing.FontS
 $side.Controls.Add($brand)
 $versionLabel = New-Object System.Windows.Forms.Label
 $versionLabel.Name = 'VersionLabel'
-$versionLabel.Text = "WINDOWS UTILITY TOOLKIT $([char]0x2022) VERSION 2.0.6"
+$versionLabel.Text = "WINDOWS UTILITY TOOLKIT $([char]0x2022) VERSION 2.0.7"
 $versionLabel.Location = New-Object System.Drawing.Point(20,72)
 $versionLabel.Size = New-Object System.Drawing.Size(190,16)
 $versionLabel.ForeColor = Get-ThemeColor 'Muted'
@@ -3898,6 +3935,11 @@ if ($env:ONEXTOOL_SELFTEST -eq '1') {
                 }
             }
             $visibleActions = @($script:ActionPanel.Controls | Where-Object { $_ -is [System.Windows.Forms.Button] } | ForEach-Object { [string]$_.Tag } | Sort-Object -Unique)
+            foreach ($actionButton in $script:ActionPanel.Controls | Where-Object { $_ -is [System.Windows.Forms.Button] }) {
+                if (-not (Test-OnexIconBitmap -Bitmap $actionButton.Image)) {
+                    throw "Pictogramme d''action absent pour '$($actionButton.Tag)' sur la page $pageName."
+                }
+            }
             if ($pageName -in @('Tweaks','Cleaner','Gaming','Network','System','Tools','Settings') -and $visibleActions.Count -lt 20) {
                 throw "La page $pageName ne contient que $($visibleActions.Count) actions distinctes."
             }

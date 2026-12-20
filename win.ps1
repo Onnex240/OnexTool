@@ -2,7 +2,7 @@
 # Compatible Windows 10/11 - Windows PowerShell 5.1 uniquement
 <#
 ONEXTOOL - Windows Utility Toolkit
-Version 2.0.4 | Windows 10 / Windows 11 | Windows PowerShell 5.1
+Version 2.0.5 | Windows 10 / Windows 11 | Windows PowerShell 5.1
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -19,7 +19,7 @@ $script:ScriptSource = if ($PSCommandPath -and (Test-Path -LiteralPath $PSComman
 }
 $script:ElevatedTempPath = $null
 $script:AppName = 'ONEXTOOL'
-$script:Version = '2.0.4'
+$script:Version = '2.0.5'
 $script:DataRoot = Join-Path $env:LOCALAPPDATA 'OnexTool'
 $script:LogPath = Join-Path $script:DataRoot 'Logs\OnexTool.log'
 $script:RegistryBackupPath = Join-Path $script:DataRoot 'Backups\Registry'
@@ -43,6 +43,8 @@ $script:Content = $null
 $script:ActionPanel = $null
 $script:PageAnimationTimer = $null
 $script:PageAnimationEntries = @()
+$script:HoverAnimationTimer = $null
+$script:HoverAnimationStates = @{}
 $script:NavButtons = @()
 $script:IconCache = @{}
 $script:SidePanel = $null
@@ -2942,8 +2944,15 @@ function New-ToolButton {
     $b.TextAlign = 'MiddleCenter'
     $b.Padding = New-Object System.Windows.Forms.Padding(8,0,8,0)
     $b.Cursor = [System.Windows.Forms.Cursors]::Hand
-    $b.FlatAppearance.MouseOverBackColor = Get-ThemeColor 'Header'
     $b.FlatAppearance.MouseDownBackColor = [System.Drawing.Color]::FromArgb(25,94,163)
+    $b.Add_MouseEnter([System.EventHandler]{
+        param($sender, $eventArgs)
+        Set-ButtonHoverAnimation -Button $sender -Hover $true
+    })
+    $b.Add_MouseLeave([System.EventHandler]{
+        param($sender, $eventArgs)
+        Set-ButtonHoverAnimation -Button $sender -Hover $false
+    })
     $b.Add_Click([System.EventHandler]{
         param($sender, $eventArgs)
         try {
@@ -3073,6 +3082,7 @@ function New-InfoCard {
 function Arrange-ActionPanel {
     $panel = $script:ActionPanel
     if ($null -eq $panel -or $panel.IsDisposed) { return }
+    if ($null -ne $script:PageAnimationTimer) { Stop-PageAnimation }
 
     $availableWidth = [Math]::Max(1, ($panel.ClientSize.Width - 12))
     $rows = @()
@@ -3118,22 +3128,83 @@ function Arrange-ActionPanel {
     }
 }
 
+function Set-ButtonHoverAnimation {
+    param([System.Windows.Forms.Button]$Button,[bool]$Hover,[switch]$Force)
+    if ($null -eq $Button -or $Button.IsDisposed) { return }
+    $target = if ($Hover) { Get-ThemeColor 'Header' } else { Get-ThemeColor 'Surface' }
+    if ((-not $script:Settings.Animations -or $env:ONEXTOOL_SELFTEST -eq '1') -and -not $Force) {
+        $Button.BackColor = $target
+        return
+    }
+
+    $script:HoverAnimationStates[$Button] = @{
+        From = $Button.BackColor
+        To = $target
+        Step = 0
+    }
+    if ($null -ne $script:HoverAnimationTimer) { return }
+
+    $timer = New-Object System.Windows.Forms.Timer
+    $timer.Interval = 15
+    $timer.Add_Tick([System.EventHandler]{
+        param($sender, $eventArgs)
+        foreach ($control in @($script:HoverAnimationStates.Keys)) {
+            if ($control.IsDisposed) {
+                [void]$script:HoverAnimationStates.Remove($control)
+                continue
+            }
+            $state = $script:HoverAnimationStates[$control]
+            $state.Step++
+            $progress = [Math]::Min(1.0,($state.Step / 8.0))
+            $ease = 1.0 - [Math]::Pow((1.0 - $progress),3)
+            $red = [int][Math]::Round($state.From.R + (($state.To.R - $state.From.R) * $ease))
+            $green = [int][Math]::Round($state.From.G + (($state.To.G - $state.From.G) * $ease))
+            $blue = [int][Math]::Round($state.From.B + (($state.To.B - $state.From.B) * $ease))
+            $control.BackColor = [System.Drawing.Color]::FromArgb($red,$green,$blue)
+            if ($progress -ge 1.0) {
+                $control.BackColor = $state.To
+                [void]$script:HoverAnimationStates.Remove($control)
+            }
+        }
+        if ($script:HoverAnimationStates.Count -eq 0) {
+            $sender.Stop()
+            $sender.Dispose()
+            $script:HoverAnimationTimer = $null
+        }
+    })
+    $script:HoverAnimationTimer = $timer
+    $timer.Start()
+}
+
+function Stop-ButtonHoverAnimation {
+    if ($null -ne $script:HoverAnimationTimer) {
+        $script:HoverAnimationTimer.Stop()
+        $script:HoverAnimationTimer.Dispose()
+        $script:HoverAnimationTimer = $null
+    }
+    $script:HoverAnimationStates = @{}
+}
+
 function Start-PageAnimation {
     param([switch]$Force)
     if (($env:ONEXTOOL_SELFTEST -eq '1' -and -not $Force) -or
         (-not $script:Settings.Animations -and -not $Force) -or $null -eq $script:ActionPanel) { return }
-    if ($null -ne $script:PageAnimationTimer) {
-        $script:PageAnimationTimer.Stop()
-        $script:PageAnimationTimer.Dispose()
-        $script:PageAnimationTimer = $null
-        $script:PageAnimationEntries = @()
-    }
+    if ($null -ne $script:PageAnimationTimer) { Stop-PageAnimation }
 
     $entries = New-Object System.Collections.ArrayList
+    $index = 0
     foreach ($control in $script:ActionPanel.Controls) {
+        $targetLeft = $control.Left
         $targetTop = $control.Top
+        $control.Left = $targetLeft + 16
         $control.Top = $targetTop + 12
-        [void]$entries.Add(@{ Control = $control; TargetTop = $targetTop })
+        [void]$entries.Add(@{
+            Control = $control
+            TargetLeft = $targetLeft
+            TargetTop = $targetTop
+            DelayTicks = [int][Math]::Floor($index / 3)
+        })
+        $index++
     }
     if ($entries.Count -eq 0) { return }
 
@@ -3146,12 +3217,22 @@ function Start-PageAnimation {
         foreach ($entry in $script:PageAnimationEntries) {
             $control = $entry.Control
             if ($control.IsDisposed) { continue }
-            $distance = $control.Top - $entry.TargetTop
-            if ($distance -gt 0) {
-                $step = [Math]::Max(1, [int][Math]::Ceiling($distance * 0.45))
-                $control.Top = [Math]::Max($entry.TargetTop, ($control.Top - $step))
+            if ($entry.DelayTicks -gt 0) {
+                $entry.DelayTicks--
+                $finished = $false
+                continue
             }
-            if ($control.Top -gt $entry.TargetTop) { $finished = $false }
+            $leftDistance = $control.Left - $entry.TargetLeft
+            $topDistance = $control.Top - $entry.TargetTop
+            if ($leftDistance -gt 0) {
+                $step = [Math]::Max(1,[int][Math]::Ceiling($leftDistance * 0.4))
+                $control.Left = [Math]::Max($entry.TargetLeft,($control.Left - $step))
+            }
+            if ($topDistance -gt 0) {
+                $step = [Math]::Max(1,[int][Math]::Ceiling($topDistance * 0.4))
+                $control.Top = [Math]::Max($entry.TargetTop,($control.Top - $step))
+            }
+            if ($control.Left -gt $entry.TargetLeft -or $control.Top -gt $entry.TargetTop) { $finished = $false }
         }
         if ($finished) {
             $sender.Stop()
@@ -3164,15 +3245,26 @@ function Start-PageAnimation {
     $timer.Start()
 }
 
-function Show-Page {
-    param([string]$Page)
-    $script:CurrentPage = $Page
+function Stop-PageAnimation {
+    foreach ($entry in $script:PageAnimationEntries) {
+        $control = $entry.Control
+        if ($null -ne $control -and -not $control.IsDisposed) {
+            $control.Left = $entry.TargetLeft
+            $control.Top = $entry.TargetTop
+        }
+    }
     if ($null -ne $script:PageAnimationTimer) {
         $script:PageAnimationTimer.Stop()
         $script:PageAnimationTimer.Dispose()
         $script:PageAnimationTimer = $null
-        $script:PageAnimationEntries = @()
     }
+    $script:PageAnimationEntries = @()
+}
+
+function Show-Page {
+    param([string]$Page)
+    $script:CurrentPage = $Page
+    Stop-PageAnimation
     $script:PageBody.SuspendLayout()
     foreach ($control in @($script:PageBody.Controls)) { $control.Dispose() }
     $script:PageBody.Controls.Clear()
@@ -3466,7 +3558,7 @@ $brand.ForeColor = [System.Drawing.Color]::White
 $brand.Font = New-Object System.Drawing.Font('Segoe UI',11,[System.Drawing.FontStyle]::Bold)
 $side.Controls.Add($brand)
 $versionLabel = New-Object System.Windows.Forms.Label
-$versionLabel.Text = 'VERSION 2.0.4 | WINDOWS 10 / 11'
+$versionLabel.Text = 'VERSION 2.0.5 | WINDOWS 10 / 11'
 $versionLabel.Location = New-Object System.Drawing.Point(20,82)
 $versionLabel.Size = New-Object System.Drawing.Size(190,20)
 $versionLabel.ForeColor = [System.Drawing.Color]::FromArgb(100,135,175)
@@ -3622,13 +3714,17 @@ $script:Form.Add_Shown({
     $fade.Start()
 })
 $script:Form.Add_Resize({ & $resizePage })
-$script:Form.Add_FormClosing({ Write-Log 'Fermeture OnexTool.' })
+$script:Form.Add_FormClosing({
+    Stop-PageAnimation
+    Stop-ButtonHoverAnimation
+    Write-Log 'Fermeture OnexTool.'
+})
 
 # Test automatique Windows : verifie pages, actions, traductions et redimensionnement
 # sans executer les actions de maintenance ou modifier les reglages Windows.
 if ($env:ONEXTOOL_SELFTEST -eq '1') {
     try {
-        $actionDispatchers = @('Invoke-ToolAction','Invoke-CleanerAction','Invoke-NetworkAction','Invoke-SystemAction','Invoke-GamingAction','Invoke-SettingsAction','Invoke-WindowsCustomizationAction','Get-WindowsCustomizationTweaks')
+        $actionDispatchers = @('Invoke-ToolAction','Invoke-CleanerAction','Invoke-NetworkAction','Invoke-SystemAction','Invoke-GamingAction','Invoke-SettingsAction','Invoke-WindowsCustomizationAction','Get-WindowsCustomizationTweaks','Set-ButtonHoverAnimation','Stop-ButtonHoverAnimation','Stop-PageAnimation')
         $implementedActions = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
         $dispatcherCount = 0
         foreach ($functionName in $actionDispatchers) {
@@ -3727,6 +3823,26 @@ if ($env:ONEXTOOL_SELFTEST -eq '1') {
             }
             $script:ActionPanel.Width = $originalWidth
             Arrange-ActionPanel
+            if ($pageName -eq 'Customize') {
+                $hoverButton = @($script:ActionPanel.Controls | Where-Object { $_ -is [System.Windows.Forms.Button] } | Select-Object -First 1)[0]
+                if ($null -eq $hoverButton) { throw 'Aucun bouton disponible pour verifier l''animation de survol.' }
+                Set-ButtonHoverAnimation -Button $hoverButton -Hover $true -Force
+                for ($tick = 0; $tick -lt 12 -and $null -ne $script:HoverAnimationTimer; $tick++) {
+                    Start-Sleep -Milliseconds 16
+                    [System.Windows.Forms.Application]::DoEvents()
+                }
+                if ($hoverButton.BackColor.ToArgb() -ne (Get-ThemeColor 'Header').ToArgb()) {
+                    throw 'L''animation de survol ne termine pas sur la couleur active.'
+                }
+                Set-ButtonHoverAnimation -Button $hoverButton -Hover $false -Force
+                for ($tick = 0; $tick -lt 12 -and $null -ne $script:HoverAnimationTimer; $tick++) {
+                    Start-Sleep -Milliseconds 16
+                    [System.Windows.Forms.Application]::DoEvents()
+                }
+                if ($hoverButton.BackColor.ToArgb() -ne (Get-ThemeColor 'Surface').ToArgb()) {
+                    throw 'L''animation de retour du survol ne restaure pas la couleur du bouton.'
+                }
+            }
             if ($pageName -eq 'Dashboard') {
                 Start-PageAnimation -Force
                 for ($tick = 0; $tick -lt 12 -and $null -ne $script:PageAnimationTimer; $tick++) {

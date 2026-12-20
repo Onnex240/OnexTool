@@ -2,7 +2,7 @@
 # Compatible Windows 10/11 - Windows PowerShell 5.1 uniquement
 <#
 ONEXTOOL - Windows Utility Toolkit
-Version 2.0.3 | Windows 10 / Windows 11 | Windows PowerShell 5.1
+Version 2.0.4 | Windows 10 / Windows 11 | Windows PowerShell 5.1
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -19,7 +19,7 @@ $script:ScriptSource = if ($PSCommandPath -and (Test-Path -LiteralPath $PSComman
 }
 $script:ElevatedTempPath = $null
 $script:AppName = 'ONEXTOOL'
-$script:Version = '2.0.3'
+$script:Version = '2.0.4'
 $script:DataRoot = Join-Path $env:LOCALAPPDATA 'OnexTool'
 $script:LogPath = Join-Path $script:DataRoot 'Logs\OnexTool.log'
 $script:RegistryBackupPath = Join-Path $script:DataRoot 'Backups\Registry'
@@ -324,6 +324,171 @@ function Restore-RegistryTweaks {
         }
         Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Stop
     }
+}
+
+function Get-RegistryDwordValue {
+    param([string]$Path,[string]$Name)
+    if (-not (Test-Path -LiteralPath $Path)) { return $null }
+    $item = Get-ItemProperty -LiteralPath $Path -ErrorAction Stop
+    if ($item.PSObject.Properties.Name -contains $Name) { return [int]$item.$Name }
+    return $null
+}
+
+function Get-WindowsCustomizationTweaks {
+    $theme = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+    $system = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'
+    $personalization = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization'
+    $policySystem = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+    $settings = @{
+        'custom-theme-dark' = @{
+            Title='Windows dark theme'; NeedsRestart=$false; RestorePoint=$false
+            Writes=@(
+                @{Path=$theme;Name='AppsUseLightTheme';Value=0},
+                @{Path=$theme;Name='SystemUsesLightTheme';Value=0}
+            )
+        }
+        'custom-theme-light' = @{
+            Title='Windows light theme'; NeedsRestart=$false; RestorePoint=$false
+            Writes=@(
+                @{Path=$theme;Name='AppsUseLightTheme';Value=1},
+                @{Path=$theme;Name='SystemUsesLightTheme';Value=1}
+            )
+        }
+        'custom-transparency-on' = @{
+            Title='Enable Windows transparency'; NeedsRestart=$false; RestorePoint=$false
+            Writes=@(@{Path=$theme;Name='EnableTransparency';Value=1})
+        }
+        'custom-transparency-off' = @{
+            Title='Disable Windows transparency'; NeedsRestart=$false; RestorePoint=$false
+            Writes=@(@{Path=$theme;Name='EnableTransparency';Value=0})
+        }
+        'custom-taskbar-accent-on' = @{
+            Title='Show accent color on Start and taskbar'; NeedsRestart=$true; RestorePoint=$false
+            Writes=@(@{Path=$theme;Name='ColorPrevalence';Value=1})
+        }
+        'custom-taskbar-accent-off' = @{
+            Title='Remove accent color from Start and taskbar'; NeedsRestart=$true; RestorePoint=$false
+            Writes=@(@{Path=$theme;Name='ColorPrevalence';Value=0})
+        }
+        'custom-titlebar-accent-on' = @{
+            Title='Show accent color on title bars'; NeedsRestart=$true; RestorePoint=$false
+            Writes=@(@{Path='HKCU:\Software\Microsoft\Windows\DWM';Name='ColorPrevalence';Value=1})
+        }
+        'custom-titlebar-accent-off' = @{
+            Title='Remove accent color from title bars'; NeedsRestart=$true; RestorePoint=$false
+            Writes=@(@{Path='HKCU:\Software\Microsoft\Windows\DWM';Name='ColorPrevalence';Value=0})
+        }
+        'custom-signin-blur-on' = @{
+            Title='Enable sign-in background blur'; NeedsRestart=$false; RestorePoint=$true
+            Writes=@(@{Path=$system;Name='DisableAcrylicBackgroundOnLogon';Value=0})
+        }
+        'custom-signin-blur-off' = @{
+            Title='Disable sign-in background blur'; NeedsRestart=$false; RestorePoint=$true
+            Writes=@(@{Path=$system;Name='DisableAcrylicBackgroundOnLogon';Value=1})
+        }
+        'custom-lockscreen-on' = @{
+            Title='Show the lock screen before sign-in'; NeedsRestart=$true; RestorePoint=$true
+            Writes=@(@{Path=$personalization;Name='NoLockScreen';Value=0})
+        }
+        'custom-lockscreen-off' = @{
+            Title='Hide the lock screen before sign-in'; NeedsRestart=$true; RestorePoint=$true
+            Writes=@(@{Path=$personalization;Name='NoLockScreen';Value=1})
+        }
+        'custom-bsod-details-on' = @{
+            Title='Show detailed blue-screen information'; NeedsRestart=$true; RestorePoint=$true
+            Writes=@(@{Path='HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl';Name='DisplayParameters';Value=1})
+        }
+        'custom-bsod-details-off' = @{
+            Title='Hide detailed blue-screen information'; NeedsRestart=$true; RestorePoint=$true
+            Writes=@(@{Path='HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl';Name='DisplayParameters';Value=0})
+        }
+        'custom-signin-status-on' = @{
+            Title='Show detailed sign-in status messages'; NeedsRestart=$true; RestorePoint=$true
+            Writes=@(@{Path=$policySystem;Name='VerboseStatus';Value=1})
+        }
+        'custom-signin-status-off' = @{
+            Title='Hide detailed sign-in status messages'; NeedsRestart=$true; RestorePoint=$true
+            Writes=@(@{Path=$policySystem;Name='VerboseStatus';Value=0})
+        }
+        'custom-recyclebin-on' = @{
+            Title='Show Recycle Bin in Explorer navigation'; NeedsRestart=$true; RestorePoint=$false
+            Writes=@(@{Path='HKCU:\Software\Classes\CLSID\{645FF040-5081-101B-9F08-00AA002F954E}';Name='System.IsPinnedToNameSpaceTree';Value=1})
+        }
+        'custom-recyclebin-off' = @{
+            Title='Hide Recycle Bin in Explorer navigation'; NeedsRestart=$true; RestorePoint=$false
+            Writes=@(@{Path='HKCU:\Software\Classes\CLSID\{645FF040-5081-101B-9F08-00AA002F954E}';Name='System.IsPinnedToNameSpaceTree';Value=0})
+        }
+    }
+    return $settings
+}
+
+function Invoke-WindowsCustomizationAction {
+    param([string]$Action)
+    if ($Action -eq 'custom-status') {
+        Invoke-Logged 'Windows customization status' {
+            $theme = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+            $apps = Get-RegistryDwordValue -Path $theme -Name 'AppsUseLightTheme'
+            $system = Get-RegistryDwordValue -Path $theme -Name 'SystemUsesLightTheme'
+            Write-Log ("Theme: apps={0}, system={1} (0=dark, 1=light; absent=Windows default)" -f $apps,$system)
+            foreach ($setting in @(
+                @{Label='Transparency';Path=$theme;Name='EnableTransparency'},
+                @{Label='Taskbar accent';Path=$theme;Name='ColorPrevalence'},
+                @{Label='Title-bar accent';Path='HKCU:\Software\Microsoft\Windows\DWM';Name='ColorPrevalence'},
+                @{Label='Sign-in blur policy';Path='HKLM:\SOFTWARE\Policies\Microsoft\Windows\System';Name='DisableAcrylicBackgroundOnLogon'},
+                @{Label='Lock-screen policy';Path='HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization';Name='NoLockScreen'},
+                @{Label='Blue-screen details';Path='HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl';Name='DisplayParameters'},
+                @{Label='Sign-in status';Path='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System';Name='VerboseStatus'},
+                @{Label='Explorer Recycle Bin';Path='HKCU:\Software\Classes\CLSID\{645FF040-5081-101B-9F08-00AA002F954E}';Name='System.IsPinnedToNameSpaceTree'}
+            )) {
+                $value = Get-RegistryDwordValue -Path $setting.Path -Name $setting.Name
+                $display = if ($null -eq $value) { 'Windows default (not configured)' } else { [string]$value }
+                Write-Log ("{0}: {1}" -f $setting.Label,$display)
+            }
+        }
+        return
+    }
+    if ($Action -eq 'custom-power-diagnose') {
+        Invoke-Logged 'Supported Windows sleep states' { Invoke-External 'powercfg.exe' @('/a') }
+        return
+    }
+    if ($Action -eq 'custom-standby-diagnose') {
+        Invoke-Logged 'Sleep and standby power settings' { Invoke-External 'powercfg.exe' @('/qh','SCHEME_CURRENT','SUB_SLEEP') }
+        return
+    }
+    if ($Action -eq 'custom-ntfs-diagnose') {
+        Invoke-Logged 'NTFS short-name setting' { Invoke-External 'fsutil.exe' @('8dot3name','query',$env:SystemDrive) }
+        return
+    }
+    if ($Action -eq 'custom-services-diagnose') {
+        Invoke-Logged 'Internet sharing and Storage Service status' {
+            foreach ($name in @('SharedAccess','StorSvc')) {
+                $service = Get-CimInstance -ClassName Win32_Service -Filter ("Name='{0}'" -f $name) -ErrorAction Stop
+                if ($service) {
+                    Write-Log ("{0}: status={1}, startup={2}" -f $name,$service.State,$service.StartMode)
+                } else {
+                    Write-Log "$name is not available on this Windows installation." 'WARN'
+                }
+            }
+            Write-Log 'Diagnostic only: service start types and states were not changed.'
+        }
+        return
+    }
+
+    $settings = Get-WindowsCustomizationTweaks
+    if (-not $settings.ContainsKey($Action)) { throw "Windows customization action not handled: $Action" }
+    $setting = $settings[$Action]
+    if (-not (Confirm-AdvancedAction "$($setting.Title)? Existing registry values are backed up for rollback.")) { return }
+    $needsRestart = [bool]$setting.NeedsRestart
+    Invoke-Logged $setting.Title {
+        if ($setting.RestorePoint) { New-RestorePoint }
+        foreach ($write in $setting.Writes) {
+            Set-RegistryDword -Path $write.Path -Name $write.Name -Value $write.Value
+            $actual = Get-RegistryDwordValue -Path $write.Path -Name $write.Name
+            if ($actual -ne $write.Value) { throw "Windows did not confirm $($write.Name)=$($write.Value)." }
+            Write-Log ("{0}={1} applied and verified." -f $write.Name,$actual) 'SUCCESS'
+        }
+        if ($setting.NeedsRestart) { Write-Log 'Restart Explorer or sign out/in to see this change.' 'WARN' }
+    } -NeedsRestart:$needsRestart
 }
 
 function Show-TextPrompt {
@@ -1507,14 +1672,14 @@ function Get-PageDisplayName {
     param([string]$Page)
     if ($script:Settings.Language -eq 'en') {
         $english = @{
-            Dashboard='Dashboard'; Tweaks='Tweaks'; Repair='Repair'; Gaming='Gaming'
+            Dashboard='Dashboard'; Tweaks='Tweaks'; Customize='Customize'; Repair='Repair'; Gaming='Gaming'
             Install='Install'; Config='Windows Features'; Updates='Updates'; Tools='Tools'
             Logs='Activity Log'; Cleaner='Cleaner'; Network='Network'; System='System'; Settings='Settings'
         }
         if ($english.ContainsKey($Page)) { return $english[$Page] }
     } else {
         $french = @{
-            Dashboard='Accueil'; Tweaks='Optimisations'; Repair=("R$([char]0x00E9)paration"); Gaming='Jeux'
+            Dashboard='Accueil'; Tweaks='Optimisations'; Customize='Personnaliser'; Repair=("R$([char]0x00E9)paration"); Gaming='Jeux'
             Install='Installation'; Config='Configuration'; Updates=("Mises $([char]0x00E0) jour"); Tools='Outils'
             Logs='Journal'; Cleaner='Nettoyage'; Network=("R$([char]0x00E9)seau"); System=("Syst$([char]0x00E8)me"); Settings=("R$([char]0x00E9)glages")
         }
@@ -1526,7 +1691,7 @@ function Get-PageDisplayName {
 function Get-PageIconName {
     param([string]$Page)
     $icons = @{
-        Dashboard='Dashboard'; Tweaks='Sliders'; Repair='Repair'; Gaming='Gaming'
+        Dashboard='Dashboard'; Tweaks='Sliders'; Customize='Palette'; Repair='Repair'; Gaming='Gaming'
         Cleaner='Cleaner'; Network='Network'; System='System'; Install='Install'
         Config='Settings'; Updates='Updates'; Tools='Tools'; Settings='Settings'; Logs='Logs'
     }
@@ -1735,6 +1900,13 @@ function New-OnexIconBitmap {
                     $graphics.DrawArc($pen,([int]($Size * 0.40)),([int]($Size * 0.33)),([int]($Size * 0.20)),([int]($Size * 0.24)),180,180)
                 }
             }
+            'Palette' {
+                $graphics.DrawEllipse($pen,$inset,$inset,($Size - 2 * $inset),($Size - 2 * $inset))
+                $graphics.FillEllipse($brush,([int]($Size * 0.30)),([int]($Size * 0.28)),3,3)
+                $graphics.FillEllipse($brush,([int]($Size * 0.56)),([int]($Size * 0.22)),3,3)
+                $graphics.FillEllipse($brush,([int]($Size * 0.72)),([int]($Size * 0.45)),3,3)
+                $graphics.FillEllipse($brush,([int]($Size * 0.48)),([int]($Size * 0.68)),3,3)
+            }
             'Cube' {
                 $graphics.DrawPolygon($pen,[System.Drawing.Point[]]@(
                     (New-Object System.Drawing.Point($middle,$inset)),
@@ -1859,6 +2031,18 @@ function Get-LocalizedActionText {
         'settings-info'='About OnexTool'; 'settings-open-update'='Open Windows Update'
         'settings-open-privacy'='Open Windows Privacy settings'; 'settings-open-display'='Open Display settings'
         'settings-open-storage'='Open Storage settings'
+        'custom-theme-dark'='Set Windows to dark mode'; 'custom-theme-light'='Set Windows to light mode'
+        'custom-transparency-on'='Enable Windows transparency'; 'custom-transparency-off'='Disable Windows transparency'
+        'custom-taskbar-accent-on'='Show accent on Start and taskbar'; 'custom-taskbar-accent-off'='Hide accent on Start and taskbar'
+        'custom-titlebar-accent-on'='Show accent on title bars'; 'custom-titlebar-accent-off'='Hide accent on title bars'
+        'custom-signin-blur-on'='Enable sign-in background blur'; 'custom-signin-blur-off'='Disable sign-in background blur'
+        'custom-lockscreen-on'='Show lock screen before sign-in'; 'custom-lockscreen-off'='Hide lock screen before sign-in'
+        'custom-bsod-details-on'='Show detailed blue-screen information'; 'custom-bsod-details-off'='Hide detailed blue-screen information'
+        'custom-signin-status-on'='Show detailed sign-in status'; 'custom-signin-status-off'='Hide detailed sign-in status'
+        'custom-recyclebin-on'='Show Recycle Bin in Explorer navigation'; 'custom-recyclebin-off'='Hide Recycle Bin in Explorer navigation'
+        'custom-status'='Review current Windows customization settings'; 'custom-power-diagnose'='Check supported sleep states'
+        'custom-standby-diagnose'='Inspect standby power settings'; 'custom-ntfs-diagnose'='Check NTFS short-name behavior'
+        'custom-services-diagnose'='Inspect sharing and storage services'
     }
     if ($labels.ContainsKey($Action)) { return $labels[$Action] }
     return $Fallback
@@ -2142,6 +2326,10 @@ function Invoke-ToolAction {
     }
     if ($Action.StartsWith('settings-')) {
         Invoke-SettingsAction -Action $Action
+        return
+    }
+    if ($Action.StartsWith('custom-')) {
+        Invoke-WindowsCustomizationAction -Action $Action
         return
     }
 
@@ -2795,6 +2983,7 @@ function New-SectionTitle {
             'Updates' { $Text='Stay up to date'; $Sub='Open Windows Update; OnexTool never disables security updates.' }
             'Tools' { $Text='Handy Windows tools'; $Sub='Quick access to built-in utilities and diagnostics.' }
             'Settings' { $Text='Make OnexTool yours'; $Sub='Personalize the look, language, profiles and local backups.' }
+            'Customize' { $Text='Personalize Windows'; $Sub='Appearance and sign-in options with registry backups and clear diagnostics.' }
             'Logs' { $Text='Your activity, clearly logged'; $Sub='Review operations, results and errors in one place.' }
         }
     } else {
@@ -2811,6 +3000,7 @@ function New-SectionTitle {
             'Updates' { $Text=("Gardez Windows $([char]0x00E0) jour"); $Sub=("Ouvrez Windows Update; la s$([char]0x00E9)curit$([char]0x00E9) Windows reste activ$([char]0x00E9)e.") }
             'Tools' { $Text='Vos outils Windows'; $Sub=("Acc$([char]0x00E8)s direct aux utilitaires int$([char]0x00E9)gr$([char]0x00E9)s et aux diagnostics.") }
             'Settings' { $Text='Personnalisez OnexTool'; $Sub=("Th$([char]0x00E8)me, langue, profils et sauvegardes : vos pr$([char]0x00E9)f$([char]0x00E9)rences restent locales.") }
+            'Customize' { $Text='Personnalisez Windows'; $Sub='Theme, affichage, connexion et options avancees avec sauvegardes.' }
             'Logs' { $Text=("Historique des op$([char]0x00E9)rations"); $Sub=("Retrouvez les actions, r$([char]0x00E9)sultats et erreurs dans le journal.") }
         }
     }
@@ -3030,6 +3220,23 @@ function Show-Page {
                 @('Enregistrer un profil de reglages','profile-save'),@('Appliquer un profil de reglages','profile-apply'),
                 @('Supprimer un profil de reglages','profile-delete'),@('Diagnostic parametres TCP','net-tcp-view'),
                 @('Parametres de confidentialite','settings-open-privacy')
+            )
+        }
+        'Customize' {
+            New-SectionTitle 'Personnaliser Windows' 'Theme et options de session inspirés des reglages modernes Windows; chaque modification est sauvegardee et reversible.'
+            Add-ButtonGrid @(
+                @('Theme sombre Windows','custom-theme-dark'),@('Theme clair Windows','custom-theme-light'),
+                @('Activer transparence Windows','custom-transparency-on'),@('Desactiver transparence Windows','custom-transparency-off'),
+                @('Accent sur demarrer et barre des taches','custom-taskbar-accent-on'),@('Retirer accent demarrer et barre des taches','custom-taskbar-accent-off'),
+                @('Accent sur les barres de titre','custom-titlebar-accent-on'),@('Retirer accent des barres de titre','custom-titlebar-accent-off'),
+                @('Activer flou de connexion','custom-signin-blur-on'),@('Desactiver flou de connexion','custom-signin-blur-off'),
+                @('Afficher ecran de verrouillage','custom-lockscreen-on'),@('Masquer ecran de verrouillage','custom-lockscreen-off'),
+                @('Afficher details ecran bleu','custom-bsod-details-on'),@('Masquer details ecran bleu','custom-bsod-details-off'),
+                @('Afficher messages de connexion detailles','custom-signin-status-on'),@('Masquer messages de connexion detailles','custom-signin-status-off'),
+                @('Afficher Corbeille dans le volet Explorateur','custom-recyclebin-on'),@('Masquer Corbeille du volet Explorateur','custom-recyclebin-off'),
+                @('Etat actuel des reglages Windows','custom-status'),@('Etats de veille pris en charge','custom-power-diagnose'),
+                @('Diagnostic veille et mise en attente','custom-standby-diagnose'),@('Diagnostic noms courts NTFS','custom-ntfs-diagnose'),
+                @('Diagnostic partage Internet et stockage','custom-services-diagnose'),@('Restaurer les reglages registre sauvegardes','tweak-restore')
             )
         }
         'Repair' {
@@ -3259,14 +3466,14 @@ $brand.ForeColor = [System.Drawing.Color]::White
 $brand.Font = New-Object System.Drawing.Font('Segoe UI',11,[System.Drawing.FontStyle]::Bold)
 $side.Controls.Add($brand)
 $versionLabel = New-Object System.Windows.Forms.Label
-$versionLabel.Text = 'VERSION 2.0.3 | WINDOWS 10 / 11'
+$versionLabel.Text = 'VERSION 2.0.4 | WINDOWS 10 / 11'
 $versionLabel.Location = New-Object System.Drawing.Point(20,82)
 $versionLabel.Size = New-Object System.Drawing.Size(190,20)
 $versionLabel.ForeColor = [System.Drawing.Color]::FromArgb(100,135,175)
 $versionLabel.Font = New-Object System.Drawing.Font('Segoe UI',7,[System.Drawing.FontStyle]::Bold)
 $side.Controls.Add($versionLabel)
 
-$pages = @('Dashboard','Tweaks','Repair','Gaming','Cleaner','Network','System','Install','Config','Updates','Tools','Settings','Logs')
+$pages = @('Dashboard','Tweaks','Customize','Repair','Gaming','Cleaner','Network','System','Install','Config','Updates','Tools','Settings','Logs')
 $script:NavButtons = @()
 $side.Add_Resize({ Set-NavigationLayout })
 for ($i = 0; $i -lt $pages.Count; $i++) {
@@ -3421,7 +3628,7 @@ $script:Form.Add_FormClosing({ Write-Log 'Fermeture OnexTool.' })
 # sans executer les actions de maintenance ou modifier les reglages Windows.
 if ($env:ONEXTOOL_SELFTEST -eq '1') {
     try {
-        $actionDispatchers = @('Invoke-ToolAction','Invoke-CleanerAction','Invoke-NetworkAction','Invoke-SystemAction','Invoke-GamingAction','Invoke-SettingsAction')
+        $actionDispatchers = @('Invoke-ToolAction','Invoke-CleanerAction','Invoke-NetworkAction','Invoke-SystemAction','Invoke-GamingAction','Invoke-SettingsAction','Invoke-WindowsCustomizationAction','Get-WindowsCustomizationTweaks')
         $implementedActions = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
         $dispatcherCount = 0
         foreach ($functionName in $actionDispatchers) {
@@ -3442,6 +3649,16 @@ if ($env:ONEXTOOL_SELFTEST -eq '1') {
             }
         }
         if ($dispatcherCount -ne $actionDispatchers.Count) { throw 'Un ou plusieurs dispatchers d''actions sont absents.' }
+        $customizationSettings = Get-WindowsCustomizationTweaks
+        if ($customizationSettings.Count -ne 18) { throw 'Les actions de personnalisation registre sont incompletes.' }
+        foreach ($customization in $customizationSettings.GetEnumerator()) {
+            if ($customization.Value.Writes.Count -lt 1) { throw "Aucune ecriture configuree pour $($customization.Key)." }
+            foreach ($write in $customization.Value.Writes) {
+                if (-not $write.Path -or -not $write.Name -or $write.Value -notin @(0,1)) {
+                    throw "Ecriture registre invalide pour $($customization.Key)."
+                }
+            }
+        }
         if ($script:NavButtons.Count -ne $pages.Count) { throw 'Les icones de navigation sont incompletes.' }
         foreach ($button in $script:NavButtons) {
             if (-not (Test-OnexIconBitmap -Bitmap $button.Image)) { throw "Icone manquante pour la page $($button.Tag)." }

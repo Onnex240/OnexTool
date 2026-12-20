@@ -2,7 +2,7 @@
 # Compatible Windows 10/11 - Windows PowerShell 5.1 uniquement
 <#
 ONEXTOOL - Windows Utility Toolkit
-Version 2.0.5 | Windows 10 / Windows 11 | Windows PowerShell 5.1
+Version 2.0.6 | Windows 10 / Windows 11 | Windows PowerShell 5.1
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -19,7 +19,7 @@ $script:ScriptSource = if ($PSCommandPath -and (Test-Path -LiteralPath $PSComman
 }
 $script:ElevatedTempPath = $null
 $script:AppName = 'ONEXTOOL'
-$script:Version = '2.0.5'
+$script:Version = '2.0.6'
 $script:DataRoot = Join-Path $env:LOCALAPPDATA 'OnexTool'
 $script:LogPath = Join-Path $script:DataRoot 'Logs\OnexTool.log'
 $script:RegistryBackupPath = Join-Path $script:DataRoot 'Backups\Registry'
@@ -30,7 +30,7 @@ $script:CleanerHistoryPath = Join-Path $script:DataRoot 'Logs\Cleaner.jsonl'
 $script:CleanerTaskName = 'OnexTool User Temp Cleanup'
 $script:Settings = [ordered]@{
     Theme = 'Dark'
-    Accent = '#3091FF'
+    Accent = '#0078D4'
     Animations = $true
     Language = 'fr'
     Compact = $false
@@ -45,6 +45,9 @@ $script:PageAnimationTimer = $null
 $script:PageAnimationEntries = @()
 $script:HoverAnimationTimer = $null
 $script:HoverAnimationStates = @{}
+$script:NavigationGroups = @()
+$script:NavGroupLabels = @{}
+$script:NavButtonByPage = @{}
 $script:NavButtons = @()
 $script:IconCache = @{}
 $script:SidePanel = $null
@@ -84,7 +87,9 @@ function Initialize-AppSettings {
     try {
         $saved = Get-Content -LiteralPath $script:SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
         if ($saved.Theme -in @('Dark','Light')) { $script:Settings.Theme = $saved.Theme }
-        if ($saved.Accent -match '^#[0-9A-Fa-f]{6}$') { $script:Settings.Accent = $saved.Accent }
+        if ($saved.Accent -match '^#[0-9A-Fa-f]{6}$') {
+            $script:Settings.Accent = if ($saved.Accent -eq '#3091FF') { '#0078D4' } else { $saved.Accent }
+        }
         if ($saved.Animations -is [bool]) { $script:Settings.Animations = $saved.Animations }
         if ($saved.Language -in @('fr','en')) { $script:Settings.Language = $saved.Language }
         if ($saved.Compact -is [bool]) { $script:Settings.Compact = $saved.Compact }
@@ -106,31 +111,28 @@ function Save-AppSettings {
 }
 
 function Get-ThemeColor {
-    param([ValidateSet('Background','Surface','Header','Text','Muted','Accent')][string]$Role)
+    param([ValidateSet('Background','Surface','Header','Hover','Border','Text','Muted','Accent')][string]$Role)
     if ($Role -eq 'Accent') { return [System.Drawing.ColorTranslator]::FromHtml($script:Settings.Accent) }
     if ($script:Settings.Theme -eq 'Light') {
         switch ($Role) {
-            'Background' { return [System.Drawing.Color]::FromArgb(242,246,251) }
+            'Background' { return [System.Drawing.Color]::FromArgb(244,244,244) }
             'Surface' { return [System.Drawing.Color]::FromArgb(255,255,255) }
-            'Header' { return [System.Drawing.Color]::FromArgb(226,234,244) }
-            'Text' { return [System.Drawing.Color]::FromArgb(30,41,59) }
-            'Muted' { return [System.Drawing.Color]::FromArgb(94,108,128) }
+            'Header' { return [System.Drawing.Color]::FromArgb(250,250,250) }
+            'Hover' { return [System.Drawing.Color]::FromArgb(239,245,251) }
+            'Border' { return [System.Drawing.Color]::FromArgb(225,225,225) }
+            'Text' { return [System.Drawing.Color]::FromArgb(32,32,32) }
+            'Muted' { return [System.Drawing.Color]::FromArgb(96,96,96) }
         }
     }
     switch ($Role) {
-        'Background' { return [System.Drawing.Color]::FromArgb(15,19,27) }
-        'Surface' { return [System.Drawing.Color]::FromArgb(25,34,48) }
-        'Header' { return [System.Drawing.Color]::FromArgb(18,24,34) }
-        'Text' { return [System.Drawing.Color]::FromArgb(235,241,250) }
-        'Muted' { return [System.Drawing.Color]::FromArgb(145,160,181) }
+        'Background' { return [System.Drawing.Color]::FromArgb(30,30,30) }
+        'Surface' { return [System.Drawing.Color]::FromArgb(40,40,40) }
+        'Header' { return [System.Drawing.Color]::FromArgb(36,36,36) }
+        'Hover' { return [System.Drawing.Color]::FromArgb(54,54,54) }
+        'Border' { return [System.Drawing.Color]::FromArgb(64,64,64) }
+        'Text' { return [System.Drawing.Color]::FromArgb(243,243,243) }
+        'Muted' { return [System.Drawing.Color]::FromArgb(176,176,176) }
     }
-}
-
-function Get-AccentTextColor {
-    $color = [System.Drawing.ColorTranslator]::FromHtml($script:Settings.Accent)
-    $luminance = (0.299 * $color.R) + (0.587 * $color.G) + (0.114 * $color.B)
-    if ($luminance -gt 150) { return [System.Drawing.Color]::FromArgb(20,30,45) }
-    return [System.Drawing.Color]::White
 }
 
 Initialize-AppSettings
@@ -1610,14 +1612,15 @@ function Set-ControlTheme {
         $isNav = [Array]::IndexOf($script:NavButtons,$Control) -ge 0
         if ($isNav) {
             $active = $Control.Tag -eq $script:CurrentPage
-            $Control.BackColor = if ($active) { Get-ThemeColor 'Accent' } else { Get-ThemeColor 'Surface' }
-            $Control.ForeColor = if ($active) { Get-AccentTextColor } else { Get-ThemeColor 'Text' }
-            $Control.FlatAppearance.MouseOverBackColor = Get-ThemeColor 'Header'
+            $Control.BackColor = if ($active) { Get-ThemeColor 'Surface' } else { Get-ThemeColor 'Header' }
+            $Control.ForeColor = if ($active) { Get-ThemeColor 'Accent' } else { Get-ThemeColor 'Text' }
+            $Control.FlatAppearance.BorderColor = Get-ThemeColor 'Border'
+            $Control.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::Empty
         } else {
             $Control.BackColor = Get-ThemeColor 'Surface'
             $Control.ForeColor = Get-ThemeColor 'Text'
-            $Control.FlatAppearance.BorderColor = Get-ThemeColor 'Accent'
-            $Control.FlatAppearance.MouseOverBackColor = Get-ThemeColor 'Header'
+            $Control.FlatAppearance.BorderColor = Get-ThemeColor 'Border'
+            $Control.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::Empty
         }
     } elseif ($Control -is [System.Windows.Forms.Panel]) {
         if ($Control.Tag -eq 'InfoCard') { $Control.BackColor = Get-ThemeColor 'Surface' }
@@ -1627,7 +1630,9 @@ function Set-ControlTheme {
         else { $Control.BackColor = Get-ThemeColor 'Background' }
     } elseif ($Control -is [System.Windows.Forms.Label]) {
         switch ($Control.Name) {
-            'CardTitle' { $Control.ForeColor = Get-ThemeColor 'Accent' }
+            'CardTitle' { $Control.ForeColor = Get-ThemeColor 'Muted' }
+            'NavGroup' { $Control.ForeColor = Get-ThemeColor 'Muted' }
+            'VersionLabel' { $Control.ForeColor = Get-ThemeColor 'Muted' }
             'SectionSubtitle' { $Control.ForeColor = Get-ThemeColor 'Muted' }
             'TopTitle' { $Control.ForeColor = Get-ThemeColor 'Muted' }
             'SideFooter' { $Control.ForeColor = Get-ThemeColor 'Muted' }
@@ -1636,7 +1641,7 @@ function Set-ControlTheme {
             default { $Control.ForeColor = Get-ThemeColor 'Text' }
         }
     } elseif ($Control -is [System.Windows.Forms.TextBox]) {
-        $Control.BackColor = if ($script:Settings.Theme -eq 'Light') { [System.Drawing.Color]::White } else { [System.Drawing.Color]::FromArgb(12,17,25) }
+        $Control.BackColor = Get-ThemeColor 'Surface'
         $Control.ForeColor = Get-ThemeColor 'Text'
     }
     foreach ($child in $Control.Controls) { Set-ControlTheme -Control $child }
@@ -1644,6 +1649,7 @@ function Set-ControlTheme {
 
 function Apply-UiTheme {
     if ($null -eq $script:Form -or $script:Form.IsDisposed) { return }
+    if ($null -ne $script:HoverAnimationTimer) { Stop-ButtonHoverAnimation }
     $accent = Get-ThemeColor 'Accent'
     $script:Form.BackColor = Get-ThemeColor 'Background'
     $script:Form.ForeColor = Get-ThemeColor 'Text'
@@ -1699,6 +1705,28 @@ function Get-PageIconName {
     }
     if ($icons.ContainsKey($Page)) { return $icons[$Page] }
     return 'System'
+}
+
+function Get-NavigationGroupName {
+    param([string]$Group)
+    if ($script:Settings.Language -eq 'en') {
+        switch ($Group) {
+            'Overview' { return 'OVERVIEW' }
+            'Personalize' { return 'PERSONALIZE' }
+            'System' { return 'SYSTEM' }
+            'Apps' { return 'APPS & FEATURES' }
+            'More' { return 'MORE' }
+        }
+    } else {
+        switch ($Group) {
+            'Overview' { return 'ACCUEIL' }
+            'Personalize' { return 'PERSONNALISER' }
+            'System' { return 'SYSTEME' }
+            'Apps' { return 'APPLICATIONS' }
+            'More' { return 'PLUS' }
+        }
+    }
+    return $Group.ToUpperInvariant()
 }
 
 function Get-InfoCardIconName {
@@ -2052,16 +2080,32 @@ function Get-LocalizedActionText {
 
 function Set-NavigationLayout {
     if ($null -eq $script:SidePanel -or $script:SidePanel.IsDisposed) { return }
-    $top = 126
-    $gap = 5
-    $bottom = [Math]::Max(($top + ($script:NavButtons.Count * 28)),($script:SidePanel.ClientSize.Height - 58))
-    $height = [Math]::Max(28,[Math]::Min(43,[int](($bottom - $top - ($gap * [Math]::Max(0,($script:NavButtons.Count - 1)))) / [Math]::Max(1,$script:NavButtons.Count))))
-    for ($i = 0; $i -lt $script:NavButtons.Count; $i++) {
-        $button = $script:NavButtons[$i]
-        $button.Text = Get-PageDisplayName ([string]$button.Tag)
-        $button.Location = New-Object System.Drawing.Point(12,($top + ($i * ($height + $gap))))
-        $button.Size = New-Object System.Drawing.Size(200,$height)
+    $top = 120
+    $bottom = [Math]::Max(($top + ($script:NavButtons.Count * 28)),($script:SidePanel.ClientSize.Height - 52))
+    $groupCount = [Math]::Max(1,$script:NavigationGroups.Count)
+    $buttonGaps = [Math]::Max(0,($script:NavButtons.Count - $groupCount)) * 3
+    $fixedHeight = ($groupCount * 15) + ($groupCount * 5) + $buttonGaps
+    $available = [Math]::Max(1,($bottom - $top - $fixedHeight))
+    $height = [Math]::Max(25,[Math]::Min(37,[int][Math]::Floor($available / [Math]::Max(1,$script:NavButtons.Count))))
+    foreach ($group in $script:NavigationGroups) {
+        $label = $script:NavGroupLabels[$group.Id]
+        if ($null -ne $label) {
+            $label.Text = Get-NavigationGroupName $group.Id
+            $label.Location = New-Object System.Drawing.Point(20,$top)
+            $label.Size = New-Object System.Drawing.Size(($script:SidePanel.ClientSize.Width - 38),12)
+        }
+        $top += 15
+        foreach ($page in $group.Pages) {
+            $button = $script:NavButtonByPage[$page]
+            if ($null -eq $button) { continue }
+            $button.Text = Get-PageDisplayName $page
+            $button.Location = New-Object System.Drawing.Point(12,$top)
+            $button.Size = New-Object System.Drawing.Size(($script:SidePanel.ClientSize.Width - 24),$height)
+            $top += ($height + 3)
+        }
+        $top += 2
     }
+    $script:SidePanel.AutoScrollMinSize = New-Object System.Drawing.Size(0,($top + 8))
     if ($null -ne $script:SideFoot) {
         $script:SideFoot.Location = New-Object System.Drawing.Point(20,($script:SidePanel.ClientSize.Height - 48))
     }
@@ -2193,7 +2237,7 @@ function Invoke-SettingsAction {
         'settings-reset' {
             if (Confirm-Action 'Restaurer les preferences OnexTool par defaut ? Les sauvegardes et profils existants seront conserves.') {
                 $script:Settings.Theme = 'Dark'
-                $script:Settings.Accent = '#3091FF'
+                $script:Settings.Accent = '#0078D4'
                 $script:Settings.Animations = $true
                 $script:Settings.Language = 'fr'
                 $script:Settings.Compact = $false
@@ -2937,7 +2981,8 @@ function New-ToolButton {
     $b.Margin = New-Object System.Windows.Forms.Padding($margin)
     $b.FlatStyle = 'Flat'
     $b.FlatAppearance.BorderSize = 1
-    $b.FlatAppearance.BorderColor = Get-ThemeColor 'Accent'
+    $b.FlatAppearance.BorderColor = Get-ThemeColor 'Border'
+    $b.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::Empty
     $b.BackColor = Get-ThemeColor 'Surface'
     $b.ForeColor = Get-ThemeColor 'Text'
     $b.Font = New-Object System.Drawing.Font('Segoe UI',9,[System.Drawing.FontStyle]::Bold)
@@ -3028,7 +3073,7 @@ function New-SectionTitle {
     $t.AutoEllipsis = $true
     $t.Size = New-Object System.Drawing.Size([Math]::Max(200,($script:PageBody.ClientSize.Width - 48)),38)
     $t.ForeColor = Get-ThemeColor 'Text'
-    $t.Font = New-Object System.Drawing.Font('Segoe UI',21,[System.Drawing.FontStyle]::Bold)
+    $t.Font = New-Object System.Drawing.Font('Segoe UI',18,[System.Drawing.FontStyle]::Bold)
     $t.Location = New-Object System.Drawing.Point(44,4)
     $script:PageBody.Controls.Add($t)
     if ($Sub) {
@@ -3051,6 +3096,18 @@ function New-InfoCard {
     $card.Tag = 'InfoCard'
     $card.Name = $Name
     $card.BackColor = Get-ThemeColor 'Surface'
+    $card.Add_Paint([System.Windows.Forms.PaintEventHandler]{
+        param($sender, $eventArgs)
+        $border = New-Object System.Drawing.Pen((Get-ThemeColor 'Border'))
+        $accentBrush = New-Object System.Drawing.SolidBrush((Get-ThemeColor 'Accent'))
+        try {
+            $eventArgs.Graphics.DrawRectangle($border,0,0,($sender.Width - 1),($sender.Height - 1))
+            $eventArgs.Graphics.FillRectangle($accentBrush,0,8,3,($sender.Height - 16))
+        } finally {
+            $border.Dispose()
+            $accentBrush.Dispose()
+        }
+    })
     $icon = New-Object System.Windows.Forms.PictureBox
     $icon.Name = 'CardIcon'
     $icon.Location = New-Object System.Drawing.Point(14,12)
@@ -3060,11 +3117,16 @@ function New-InfoCard {
     $icon.Image = New-OnexIconBitmap -Name (Get-InfoCardIconName $Name) -Size 16 -Color (Get-ThemeColor 'Accent')
     $card.Controls.Add($icon)
     $nameLabel = New-Object System.Windows.Forms.Label
-    $nameLabel.Text = $Name.ToUpperInvariant()
+    $nameLabel.Text = switch ($Name) {
+        'WindowsUpdate' { 'Windows Update' }
+        'SecureBoot' { 'Secure Boot' }
+        'DotNet4' { '.NET Framework' }
+        default { $Name }
+    }
     $nameLabel.Name = 'CardTitle'
     $nameLabel.Location = New-Object System.Drawing.Point(38,12)
     $nameLabel.Size = New-Object System.Drawing.Size(($Width - 50),20)
-    $nameLabel.ForeColor = Get-ThemeColor 'Accent'
+    $nameLabel.ForeColor = Get-ThemeColor 'Muted'
     $nameLabel.Font = New-Object System.Drawing.Font('Segoe UI',8,[System.Drawing.FontStyle]::Bold)
     $valueLabel = New-Object System.Windows.Forms.Label
     $valueLabel.Text = $Value
@@ -3131,7 +3193,12 @@ function Arrange-ActionPanel {
 function Set-ButtonHoverAnimation {
     param([System.Windows.Forms.Button]$Button,[bool]$Hover,[switch]$Force)
     if ($null -eq $Button -or $Button.IsDisposed) { return }
-    $target = if ($Hover) { Get-ThemeColor 'Header' } else { Get-ThemeColor 'Surface' }
+    $isNav = [Array]::IndexOf($script:NavButtons,$Button) -ge 0
+    $base = if (-not $isNav) { Get-ThemeColor 'Surface' } elseif ($Button.Tag -eq $script:CurrentPage) { Get-ThemeColor 'Surface' } else { Get-ThemeColor 'Header' }
+    $target = if ($Hover) { Get-ThemeColor 'Hover' } else { $base }
+    if (-not $isNav) {
+        $Button.FlatAppearance.BorderColor = if ($Hover) { Get-ThemeColor 'Accent' } else { Get-ThemeColor 'Border' }
+    }
     if ((-not $script:Settings.Animations -or $env:ONEXTOOL_SELFTEST -eq '1') -and -not $Force) {
         $Button.BackColor = $target
         return
@@ -3530,13 +3597,13 @@ $script:Form.Text = "ONEXTOOL  |  WINDOWS UTILITY TOOLKIT  |  $script:Version"
 $script:Form.Size = New-Object System.Drawing.Size(1280,820)
 $script:Form.MinimumSize = New-Object System.Drawing.Size(980,680)
 $script:Form.StartPosition = 'CenterScreen'
-$script:Form.BackColor = [System.Drawing.Color]::FromArgb(15,19,27)
-$script:Form.ForeColor = [System.Drawing.Color]::White
+$script:Form.BackColor = Get-ThemeColor 'Background'
+$script:Form.ForeColor = Get-ThemeColor 'Text'
 $script:Form.Font = New-Object System.Drawing.Font('Segoe UI',9)
 
 $side = New-Object System.Windows.Forms.Panel
-$side.Dock = 'Left'; $side.Width = 224
-$side.BackColor = [System.Drawing.Color]::FromArgb(10,14,21)
+$side.Dock = 'Left'; $side.Width = 224; $side.AutoScroll = $true
+$side.BackColor = Get-ThemeColor 'Header'
 $script:SidePanel = $side
 $script:Form.Controls.Add($side)
 
@@ -3551,22 +3618,42 @@ $script:BrandMark = $brandMark
 $side.Controls.Add($brandMark)
 $brand = New-Object System.Windows.Forms.Label
 $brand.Name = 'BrandTitle'
-$brand.Text = "ONEXTOOL`r`nWINDOWS UTILITY TOOLKIT`r`nOne Tool. One Windows. Better Performance."
-$brand.Location = New-Object System.Drawing.Point(62,22)
-$brand.Size = New-Object System.Drawing.Size(148,52)
-$brand.ForeColor = [System.Drawing.Color]::White
-$brand.Font = New-Object System.Drawing.Font('Segoe UI',11,[System.Drawing.FontStyle]::Bold)
+$brand.Text = 'ONEXTOOL'
+$brand.Location = New-Object System.Drawing.Point(62,28)
+$brand.Size = New-Object System.Drawing.Size(148,24)
+$brand.ForeColor = Get-ThemeColor 'Text'
+$brand.Font = New-Object System.Drawing.Font('Segoe UI',12,[System.Drawing.FontStyle]::Bold)
 $side.Controls.Add($brand)
 $versionLabel = New-Object System.Windows.Forms.Label
-$versionLabel.Text = 'VERSION 2.0.5 | WINDOWS 10 / 11'
-$versionLabel.Location = New-Object System.Drawing.Point(20,82)
-$versionLabel.Size = New-Object System.Drawing.Size(190,20)
-$versionLabel.ForeColor = [System.Drawing.Color]::FromArgb(100,135,175)
-$versionLabel.Font = New-Object System.Drawing.Font('Segoe UI',7,[System.Drawing.FontStyle]::Bold)
+$versionLabel.Name = 'VersionLabel'
+$versionLabel.Text = "WINDOWS UTILITY TOOLKIT $([char]0x2022) VERSION 2.0.6"
+$versionLabel.Location = New-Object System.Drawing.Point(20,72)
+$versionLabel.Size = New-Object System.Drawing.Size(190,16)
+$versionLabel.ForeColor = Get-ThemeColor 'Muted'
+$versionLabel.Font = New-Object System.Drawing.Font('Segoe UI',7,[System.Drawing.FontStyle]::Regular)
 $side.Controls.Add($versionLabel)
 
-$pages = @('Dashboard','Tweaks','Customize','Repair','Gaming','Cleaner','Network','System','Install','Config','Updates','Tools','Settings','Logs')
 $script:NavButtons = @()
+$script:NavButtonByPage = @{}
+$script:NavGroupLabels = @{}
+$script:NavigationGroups = @(
+    [pscustomobject]@{ Id='Overview'; Pages=@('Dashboard') },
+    [pscustomobject]@{ Id='Personalize'; Pages=@('Tweaks','Customize','Gaming','Cleaner') },
+    [pscustomobject]@{ Id='System'; Pages=@('Repair','Network','System') },
+    [pscustomobject]@{ Id='Apps'; Pages=@('Install','Config','Updates') },
+    [pscustomobject]@{ Id='More'; Pages=@('Tools','Settings','Logs') }
+)
+foreach ($group in $script:NavigationGroups) {
+    $label = New-Object System.Windows.Forms.Label
+    $label.Name = 'NavGroup'
+    $label.Tag = $group.Id
+    $label.Text = Get-NavigationGroupName $group.Id
+    $label.AutoEllipsis = $true
+    $label.Font = New-Object System.Drawing.Font('Segoe UI',7,[System.Drawing.FontStyle]::Bold)
+    $side.Controls.Add($label)
+    $script:NavGroupLabels[$group.Id] = $label
+}
+$pages = @($script:NavigationGroups | ForEach-Object { $_.Pages })
 $side.Add_Resize({ Set-NavigationLayout })
 for ($i = 0; $i -lt $pages.Count; $i++) {
     $b = New-Object System.Windows.Forms.Button
@@ -3576,19 +3663,36 @@ for ($i = 0; $i -lt $pages.Count; $i++) {
     $b.ImageAlign = 'MiddleLeft'
     $b.TextImageRelation = 'ImageBeforeText'
     $b.Padding = New-Object System.Windows.Forms.Padding(12,0,6,0)
-    $b.Location = New-Object System.Drawing.Point(12,126)
+    $b.Location = New-Object System.Drawing.Point(12,120)
     $b.Size = New-Object System.Drawing.Size(200,36)
     $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0
-    $b.BackColor = [System.Drawing.Color]::FromArgb(24,31,43)
-    $b.ForeColor = [System.Drawing.Color]::FromArgb(180,194,214)
+    $b.BackColor = Get-ThemeColor 'Header'
+    $b.ForeColor = Get-ThemeColor 'Text'
     $b.Font = New-Object System.Drawing.Font('Segoe UI',9,[System.Drawing.FontStyle]::Bold)
     $b.TextAlign = 'MiddleLeft'; $b.Cursor = [System.Windows.Forms.Cursors]::Hand
-    $b.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::FromArgb(34,48,68)
+    $b.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::Empty
+    $b.Add_MouseEnter([System.EventHandler]{
+        param($sender, $eventArgs)
+        Set-ButtonHoverAnimation -Button $sender -Hover $true
+    })
+    $b.Add_MouseLeave([System.EventHandler]{
+        param($sender, $eventArgs)
+        Set-ButtonHoverAnimation -Button $sender -Hover $false
+    })
+    $b.Add_Paint([System.Windows.Forms.PaintEventHandler]{
+        param($sender, $eventArgs)
+        if ($sender.Tag -eq $script:CurrentPage -and $sender.Height -gt 12) {
+            $brush = New-Object System.Drawing.SolidBrush((Get-ThemeColor 'Accent'))
+            try { $eventArgs.Graphics.FillRectangle($brush,0,6,3,($sender.Height - 12)) }
+            finally { $brush.Dispose() }
+        }
+    })
     $b.Add_Click([System.EventHandler]{
         param($sender, $eventArgs)
         Show-Page -Page ([string]$sender.Tag)
     })
     $side.Controls.Add($b); $script:NavButtons += $b
+    $script:NavButtonByPage[$pages[$i]] = $b
 }
 
 $sideFoot = New-Object System.Windows.Forms.Label
@@ -3598,26 +3702,26 @@ $script:SideFoot = $sideFoot
 $sideFoot.Location = New-Object System.Drawing.Point(20,($script:Form.ClientSize.Height - 78))
 $sideFoot.Size = New-Object System.Drawing.Size(190,42)
 $sideFoot.Anchor = 'Left,Bottom'
-$sideFoot.ForeColor = [System.Drawing.Color]::FromArgb(75,100,130)
+$sideFoot.ForeColor = Get-ThemeColor 'Muted'
 $sideFoot.Font = New-Object System.Drawing.Font('Segoe UI',7,[System.Drawing.FontStyle]::Bold)
 $side.Controls.Add($sideFoot)
 Set-NavigationLayout
 
 $main = New-Object System.Windows.Forms.Panel
-$main.Dock = 'Fill'; $main.BackColor = [System.Drawing.Color]::FromArgb(15,19,27)
+$main.Dock = 'Fill'; $main.BackColor = Get-ThemeColor 'Background'
 $script:Form.Controls.Add($main)
 
 $topbar = New-Object System.Windows.Forms.Panel
 $topbar.Dock = 'Top'; $topbar.Height = 62
-$topbar.BackColor = [System.Drawing.Color]::FromArgb(18,24,34)
+$topbar.BackColor = Get-ThemeColor 'Header'
 $script:TopBar = $topbar
 $main.Controls.Add($topbar)
 $topTitle = New-Object System.Windows.Forms.Label
 $topTitle.Name = 'TopTitle'
-$topTitle.Text = 'WINDOWS PERFORMANCE SUITE'
+$topTitle.Text = 'ONEXTOOL  /  WINDOWS UTILITY TOOLKIT'
 $topTitle.Location = New-Object System.Drawing.Point(28,21)
 $topTitle.Size = New-Object System.Drawing.Size(420,22)
-$topTitle.ForeColor = [System.Drawing.Color]::FromArgb(180,198,222)
+$topTitle.ForeColor = Get-ThemeColor 'Muted'
 $topTitle.Font = New-Object System.Drawing.Font('Segoe UI',9,[System.Drawing.FontStyle]::Bold)
 $topbar.Controls.Add($topTitle)
 $adminTag = New-Object System.Windows.Forms.Label
@@ -3633,17 +3737,17 @@ $topbar.Add_Resize({ $adminTag.Location = New-Object System.Drawing.Point([Math]
 
 $work = New-Object System.Windows.Forms.Panel
 $work.Dock = 'Fill'; $work.AutoScroll = $true
-$work.BackColor = [System.Drawing.Color]::FromArgb(15,19,27)
+$work.BackColor = Get-ThemeColor 'Background'
 $main.Controls.Add($work)
 $script:PageBody = New-Object System.Windows.Forms.Panel
 $script:PageBody.Location = New-Object System.Drawing.Point(0,0)
 $script:PageBody.Size = New-Object System.Drawing.Size(900,600)
-$script:PageBody.BackColor = [System.Drawing.Color]::FromArgb(15,19,27)
+$script:PageBody.BackColor = Get-ThemeColor 'Background'
 $work.Controls.Add($script:PageBody)
 
 $footer = New-Object System.Windows.Forms.Panel
 $footer.Dock = 'Bottom'; $footer.Height = 42
-$footer.BackColor = [System.Drawing.Color]::FromArgb(10,14,21)
+$footer.BackColor = Get-ThemeColor 'Header'
 $script:Footer = $footer
 $main.Controls.Add($footer)
 $script:Status = New-Object System.Windows.Forms.Label
@@ -3651,7 +3755,7 @@ $script:Status.Name = 'StatusLabel'
 $script:Status.Text = 'Initialisation...'
 $script:Status.Location = New-Object System.Drawing.Point(20,12)
 $script:Status.Size = New-Object System.Drawing.Size(650,20)
-$script:Status.ForeColor = [System.Drawing.Color]::FromArgb(160,177,199)
+$script:Status.ForeColor = Get-ThemeColor 'Muted'
 $footer.Controls.Add($script:Status)
 $script:Progress = New-Object System.Windows.Forms.ProgressBar
 $script:Progress.Size = New-Object System.Drawing.Size(190,13)
@@ -3756,6 +3860,14 @@ if ($env:ONEXTOOL_SELFTEST -eq '1') {
             }
         }
         if ($script:NavButtons.Count -ne $pages.Count) { throw 'Les icones de navigation sont incompletes.' }
+        if ($script:NavGroupLabels.Count -ne $script:NavigationGroups.Count) { throw 'Les groupes de navigation sont incomplets.' }
+        $navItems = @($script:NavGroupLabels.Values) + @($script:NavButtons)
+        $navItems = @($navItems | Sort-Object Top)
+        for ($navIndex = 1; $navIndex -lt $navItems.Count; $navIndex++) {
+            if ($navItems[$navIndex].Top -lt $navItems[$navIndex - 1].Bottom) {
+                throw 'Les groupes et boutons du menu lateral se chevauchent.'
+            }
+        }
         foreach ($button in $script:NavButtons) {
             if (-not (Test-OnexIconBitmap -Bitmap $button.Image)) { throw "Icone manquante pour la page $($button.Tag)." }
         }
@@ -3831,7 +3943,7 @@ if ($env:ONEXTOOL_SELFTEST -eq '1') {
                     Start-Sleep -Milliseconds 16
                     [System.Windows.Forms.Application]::DoEvents()
                 }
-                if ($hoverButton.BackColor.ToArgb() -ne (Get-ThemeColor 'Header').ToArgb()) {
+                if ($hoverButton.BackColor.ToArgb() -ne (Get-ThemeColor 'Hover').ToArgb()) {
                     throw 'L''animation de survol ne termine pas sur la couleur active.'
                 }
                 Set-ButtonHoverAnimation -Button $hoverButton -Hover $false -Force

@@ -2,7 +2,7 @@
 # Compatible Windows 10/11 - Windows PowerShell 5.1 uniquement
 <#
 ONEXTOOL - Windows Utility Toolkit
-Version 2.0.8 | Windows 10 / Windows 11 | Windows PowerShell 5.1
+Version 2.0.9 | Windows 10 / Windows 11 | Windows PowerShell 5.1
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -19,7 +19,7 @@ $script:ScriptSource = if ($PSCommandPath -and (Test-Path -LiteralPath $PSComman
 }
 $script:ElevatedTempPath = $null
 $script:AppName = 'ONEXTOOL'
-$script:Version = '2.0.8'
+$script:Version = '2.0.9'
 $script:DataRoot = Join-Path $env:LOCALAPPDATA 'OnexTool'
 $script:LogPath = Join-Path $script:DataRoot 'Logs\OnexTool.log'
 $script:RegistryBackupPath = Join-Path $script:DataRoot 'Backups\Registry'
@@ -39,6 +39,8 @@ $script:Busy = $false
 $script:LogBox = $null
 $script:Status = $null
 $script:Progress = $null
+$script:ToolTip = $null
+$script:ActionTooltipDescriptions = $null
 $script:Content = $null
 $script:ActionPanel = $null
 $script:PageAnimationTimer = $null
@@ -1712,6 +1714,70 @@ function Get-PageDisplayName {
     return $Page
 }
 
+function Get-PageToolTipText {
+    param([string]$Page)
+    if ($script:Settings.Language -eq 'en') {
+        $descriptions = @{
+            Dashboard='Overview of Windows, hardware and security status, with quick links to common system tools.'
+            Tweaks='Review Windows settings and optimization actions. Advanced changes request confirmation and use backups where supported.'
+            Customize='Change supported Windows appearance and sign-in options. Registry changes are backed up and can be restored.'
+            Repair='Run built-in Windows repair and diagnostic tools such as SFC and DISM.'
+            Gaming='Check gaming, graphics and anti-cheat requirements, or apply cautious reversible settings. Security checks are not bypassed.'
+            Cleaner='Estimate reclaimable space, review cleanup options and confirm before deleting selected files.'
+            Network='Test connectivity and inspect or change network settings. Supported changes can be backed up and restored.'
+            System='Inspect hardware, drivers, storage and Windows integrity using information exposed by this PC.'
+            Install='Install and manage applications through WinGet; package availability depends on the configured sources.'
+            Config='Enable optional Windows features using Microsoft tools. Availability depends on edition and may require a restart.'
+            Updates='Open Windows Update and manage WinGet packages without disabling Windows security updates.'
+            Tools='Open built-in Windows administration, monitoring and troubleshooting utilities.'
+            Settings='Adjust OnexTool appearance, language, startup and local profiles.'
+            Logs='Review OnexTool actions, results and errors recorded in the activity log.'
+        }
+    } else {
+        $descriptions = @{
+            Dashboard='Vue d''ensemble de Windows, du materiel et de la securite, avec acces rapide aux outils systeme.'
+            Tweaks='Consultez les reglages et optimisations Windows. Les changements avances demandent confirmation et sont sauvegardes quand c''est possible.'
+            Customize='Modifiez les options d''apparence et de session Windows prises en charge. Les changements registre sont sauvegardes et restaurables.'
+            Repair='Lancez les outils integres de diagnostic et de reparation Windows, comme SFC et DISM.'
+            Gaming='Verifiez le jeu, les pilotes et les exigences anti-triche, ou appliquez des reglages prudents et reversibles. Aucune protection n''est contournee.'
+            Cleaner='Estimez l''espace recuperable, examinez les options de nettoyage et confirmez avant toute suppression.'
+            Network='Testez la connexion et inspectez ou modifiez le reseau. Les changements pris en charge peuvent etre sauvegardes et restaures.'
+            System='Consultez le materiel, les pilotes, le stockage et l''integrite Windows selon les donnees exposees par ce PC.'
+            Install='Installez et gerez des applications via WinGet; les paquets disponibles dependent des sources configurees.'
+            Config='Activez des fonctionnalites Windows avec les outils Microsoft. La compatibilite depend de l''edition et peut demander un redemarrage.'
+            Updates='Ouvrez Windows Update et gerez les paquets WinGet sans desactiver les mises a jour de securite.'
+            Tools='Ouvrez les utilitaires Windows d''administration, de surveillance et de depannage.'
+            Settings='Reglez l''apparence, la langue, le demarrage et les profils locaux d''OnexTool.'
+            Logs='Consultez les actions, resultats et erreurs consignes par OnexTool.'
+        }
+    }
+    if ($descriptions.ContainsKey($Page)) { return $descriptions[$Page] }
+    return ''
+}
+
+function Get-NavigationGroupToolTipText {
+    param([string]$Group)
+    if ($script:Settings.Language -eq 'en') {
+        $descriptions = @{
+            Overview='System overview and shortcuts.'
+            Personalize='Windows tweaks, appearance, gaming and cleanup.'
+            System='Windows repair, network diagnostics and hardware details.'
+            Apps='Install applications, configure Windows features and manage updates.'
+            More='Built-in utilities, OnexTool preferences and activity history.'
+        }
+    } else {
+        $descriptions = @{
+            Overview='Resume du systeme et raccourcis.'
+            Personalize='Optimisations, apparence, gaming et nettoyage Windows.'
+            System='Reparation Windows, diagnostics reseau et informations materielles.'
+            Apps='Installation d''applications, fonctionnalites Windows et mises a jour.'
+            More='Utilitaires integres, preferences OnexTool et historique des actions.'
+        }
+    }
+    if ($descriptions.ContainsKey($Group)) { return $descriptions[$Group] }
+    return ''
+}
+
 function Get-PageIconName {
     param([string]$Page)
     $icons = @{
@@ -2094,6 +2160,243 @@ function Get-LocalizedActionText {
     return $Fallback
 }
 
+function Get-ActionTooltipText {
+    param([string]$Action)
+    if ($Action.StartsWith('install:')) {
+        $packageId = $Action.Substring(8)
+        if ($script:Settings.Language -eq 'en') {
+            return "Installs package $packageId from a configured WinGet source and checks the package manager result."
+        }
+        return "Installe le paquet $packageId depuis une source WinGet configuree et verifie le resultat de l'installation."
+    }
+
+    if ($null -eq $script:ActionTooltipDescriptions) {
+        $script:ActionTooltipDescriptions = @{
+        'app-background'='Ouvre les reglages Windows des applications en arriere-plan; les options disponibles dependent de la version de Windows.'
+        'apps-remove'='Affiche les applications preinstallees selectionnables et demande confirmation avant de retirer les paquets choisis.'
+        'chkdsk'='Lance une verification du volume systeme et affiche le resultat; la reparation hors ligne peut necessiter un redemarrage.'
+        'clean-auto-disable'='Supprime la tache planifiee OnexTool de nettoyage TEMP hebdomadaire, si elle existe.'
+        'clean-auto-enable'='Cree une tache hebdomadaire limitee aux fichiers temporaires de votre compte Windows.'
+        'clean-browser-cache'='Analyse les caches de fichiers des navigateurs pris en charge puis demande confirmation avant leur nettoyage.'
+        'clean-crash'='Recherche les fichiers de vidage de plantage dans les emplacements utilisateur pris en charge avant suppression.'
+        'clean-custom'='Vous laisse choisir des fichiers et les deplace vers la Corbeille plutot que de les effacer definitivement.'
+        'clean-delivery'='Ouvre les reglages Windows de Storage Sense et de l''optimisation de distribution.'
+        'clean-downloads'='Affiche les elements du dossier Telechargements a choisir; les elements retenus sont envoyes vers la Corbeille.'
+        'clean-history'='Affiche l''historique des nettoyages effectues par OnexTool.'
+        'clean-large-scan'='Recherche les fichiers utilisateur depassant 500 Mo et presente les resultats sans les supprimer.'
+        'clean-logs'='Archive le journal OnexTool puis vide son contenu courant.'
+        'clean-open-downloads'='Ouvre le dossier Telechargements dans l''Explorateur de fichiers.'
+        'clean-open-temp'='Ouvre le dossier TEMP de votre compte pour une inspection manuelle.'
+        'clean-prefetch'='Examine les anciens fichiers Prefetch et propose une sauvegarde avant tout nettoyage.'
+        'clean-recycle-bin'='Demande confirmation puis vide la Corbeille Windows.'
+        'clean-scan'='Estime l''espace recuperable dans les emplacements de nettoyage pris en charge sans supprimer de fichiers.'
+        'clean-thumbnail'='Supprime le cache des miniatures Windows; celui-ci sera recree lors de la navigation.'
+        'clean-user-temp'='Nettoie les fichiers temporaires de votre compte apres verification et confirmation.'
+        'clean-windows'='Ouvre l''utilitaire Nettoyage de disque fourni avec Windows.'
+        'clean-windows-temp'='Nettoie les fichiers temporaires Windows accessibles; les fichiers verrouilles sont ignores.'
+        'cleanmgr'='Lance Nettoyage de disque, l''utilitaire de maintenance integre a Windows.'
+        'cpu-info'='Affiche le modele du processeur et les informations CPU detectees par Windows.'
+        'custom-bsod-details-off'='Masque les informations detaillees affichees lors d''un ecran bleu; valeur registre sauvegardee.'
+        'custom-bsod-details-on'='Affiche davantage d''informations lors d''un ecran bleu; valeur registre sauvegardee.'
+        'custom-lockscreen-off'='Masque l''ecran de verrouillage avant la connexion lorsque Windows autorise ce reglage; sauvegarde creee.'
+        'custom-lockscreen-on'='Retablit l''ecran de verrouillage avant la connexion; sauvegarde creee.'
+        'custom-ntfs-diagnose'='Examine la configuration des noms courts NTFS sans modifier le disque.'
+        'custom-power-diagnose'='Liste les etats de veille que le materiel et le firmware annoncent comme pris en charge.'
+        'custom-recyclebin-off'='Retire l''icone Corbeille du volet de navigation de l''Explorateur; sauvegarde registre creee.'
+        'custom-recyclebin-on'='Ajoute l''icone Corbeille au volet de navigation de l''Explorateur; sauvegarde registre creee.'
+        'custom-services-diagnose'='Affiche l''etat de services de partage et de stockage sans les desactiver.'
+        'custom-signin-blur-off'='Desactive l''effet de flou de l''arriere-plan de connexion; sauvegarde registre creee.'
+        'custom-signin-blur-on'='Active l''effet de flou de l''arriere-plan de connexion; sauvegarde registre creee.'
+        'custom-signin-status-off'='Masque les messages detailles pendant la connexion; sauvegarde registre creee.'
+        'custom-signin-status-on'='Affiche les messages detailles pendant la connexion; sauvegarde registre creee.'
+        'custom-standby-diagnose'='Inspecte les parametres de veille modernes exposes par Windows, sans les modifier.'
+        'custom-status'='Affiche les valeurs actuelles des options de personnalisation Windows prises en charge.'
+        'custom-taskbar-accent-off'='Retire la couleur d''accent du menu Demarrer et de la barre des taches; sauvegarde creee.'
+        'custom-taskbar-accent-on'='Applique la couleur d''accent au menu Demarrer et a la barre des taches; sauvegarde creee.'
+        'custom-theme-dark'='Passe les applications Windows prises en charge en mode sombre; valeur registre sauvegardee.'
+        'custom-theme-light'='Passe les applications Windows prises en charge en mode clair; valeur registre sauvegardee.'
+        'custom-titlebar-accent-off'='Retire la couleur d''accent des barres de titre Windows; sauvegarde creee.'
+        'custom-titlebar-accent-on'='Applique la couleur d''accent aux barres de titre Windows; sauvegarde creee.'
+        'custom-transparency-off'='Desactive les effets de transparence Windows; valeur registre sauvegardee.'
+        'custom-transparency-on'='Active les effets de transparence Windows; valeur registre sauvegardee.'
+        'defender'='Affiche l''etat de Microsoft Defender sans modifier ses protections.'
+        'device'='Ouvre le Gestionnaire de peripheriques Windows pour inspecter les pilotes et le materiel.'
+        'directx'='Lance l''outil dxdiag de Microsoft pour consulter les composants DirectX et les pilotes graphiques.'
+        'directx-download'='Ouvre la page Microsoft officielle de telechargement DirectX dans le navigateur.'
+        'disk-analysis'='Affiche les volumes, leur capacite et l''espace libre sans modifier les fichiers.'
+        'diskmgmt'='Ouvre Gestion des disques pour consulter les volumes et partitions.'
+        'dism-check'='Demande a DISM de verifier si le magasin de composants Windows est signale comme endommage.'
+        'dism-repair'='Lance DISM RestoreHealth pour reparer le magasin de composants Windows; Internet peut etre requis.'
+        'dism-scan'='Lance une analyse DISM approfondie du magasin de composants sans demander de reparation.'
+        'dns'='Vide le cache DNS local afin que Windows recherche a nouveau les noms de domaine.'
+        'dotnet35'='Active .NET Framework 3.5 via les fonctionnalites Windows; compatibilite et redemarrage dependent du PC.'
+        'dotnet-diagnose'='Verifie les versions .NET Framework detectables dans le registre Windows.'
+        'drivers'='Ouvre des ressources officielles pour les pilotes graphiques; OnexTool ne remplace ni ne modifie les pilotes.'
+        'env-variables'='Ouvre la fenetre Windows de gestion des variables d''environnement.'
+        'eventviewer'='Ouvre l''Observateur d''evenements pour consulter les journaux Windows.'
+        'explorer-hide-recent'='Masque les fichiers recemment utilises dans l''Acces rapide de l''Explorateur; sauvegarde registre creee.'
+        'explorer-show-recent'='Retablit l''affichage des fichiers recents dans l''Explorateur; sauvegarde registre creee.'
+        'features'='Ouvre la boite de dialogue Windows pour activer ou desactiver des fonctionnalites facultatives.'
+        'features-directplay'='Active la fonctionnalite legacy DirectPlay via Windows; peut demander un redemarrage.'
+        'features-hyperv'='Active Hyper-V si l''edition Windows et le materiel le permettent; un redemarrage peut etre requis.'
+        'features-openssh'='Installe le composant OpenSSH Server de Windows; un redemarrage ou une configuration peut etre requis.'
+        'features-sandbox'='Active Windows Sandbox si l''edition et la virtualisation materielle sont compatibles.'
+        'features-wmp'='Active Windows Media Player si cette fonctionnalite est disponible dans votre edition.'
+        'game-off'='Desactive le Mode Jeu Windows pour votre compte.'
+        'game-on'='Active le Mode Jeu Windows pour votre compte.'
+        'gaming-gamebar-off'='Desactive l''enregistrement de captures en arriere-plan; n''arrete pas les protections de securite.'
+        'gaming-gamebar-on'='Retablit le reglage de capture en arriere-plan de Xbox Game Bar.'
+        'gaming-gamebar-status'='Affiche les valeurs actuelles de Xbox Game Bar et de l''enregistrement en arriere-plan.'
+        'gaming-graphics'='Ouvre les reglages graphiques Windows ou les preferences par application.'
+        'gaming-hags'='Lit l''etat HAGS et ouvre les reglages graphiques Windows; ne force pas l''activation du GPU scheduling.'
+        'gaming-latency'='Mesure la latence vers plusieurs destinations reseau et affiche les resultats.'
+        'gaming-performance'='Affiche un instantane des compteurs CPU, RAM et GPU exposes par Windows.'
+        'gaming-profile-balanced'='Sauvegarde le plan d''alimentation courant puis applique le profil gaming Equilibre.'
+        'gaming-profile-fps'='Applique un profil FPS prudent; les protections Windows restent actives et les changements pris en charge sont restaurables.'
+        'gaming-profile-restore'='Restaure le plan d''alimentation sauvegarde avant le dernier profil gaming.'
+        'gaming-resource'='Ouvre le Moniteur de ressources Windows pour suivre CPU, memoire, disque et reseau.'
+        'gaming-settings'='Ouvre les reglages Xbox Game Bar de Windows.'
+        'gaming-startup'='Affiche les applications de demarrage pour reperer celles qui consomment des ressources.'
+        'gpu-amd'='Affiche les informations GPU AMD detectees par Windows; aucun overclocking ni changement pilote.'
+        'gpu-nvidia'='Affiche les informations GPU NVIDIA detectees par Windows; aucun overclocking ni changement pilote.'
+        'graphics-settings'='Ouvre les parametres graphiques Windows pour choisir les preferences par application.'
+        'installed-apps'='Ouvre la page Windows des applications installees pour consulter ou desinstaller des logiciels.'
+        'memory-info'='Affiche la memoire physique detectee et les principaux indicateurs d''utilisation.'
+        'memory-test'='Ouvre l''outil Diagnostic de memoire Windows; le test s''effectue apres redemarrage.'
+        'media-diagnose'='Verifie l''edition Windows, Media Foundation et les DLL multimedia; sur Windows N, propose le Media Feature Pack officiel.'
+        'net-active'='Liste les connexions TCP actives et leurs adresses locales et distantes.'
+        'net-category-private'='Passe le profil reseau actif en Prive apres confirmation; les regles de partage Windows peuvent changer.'
+        'net-category-public'='Passe le profil reseau actif en Public apres confirmation pour limiter la decouverte reseau.'
+        'net-dhcp'='Verifie l''interface et les parametres DHCP pour aider au diagnostic d''attribution IP.'
+        'net-dns'='Demande un nom de domaine et teste sa resolution DNS.'
+        'net-dns-change'='Choisit une interface puis configure ses serveurs DNS IPv4 apres sauvegarde et confirmation.'
+        'net-dns-restore'='Restaure la configuration DNS sauvegardee par OnexTool pour l''interface choisie.'
+        'net-gateway'='Teste la passerelle par defaut et affiche son adresse et son accessibilite.'
+        'net-interfaces'='Liste les interfaces reseau, leur etat, leur adresse et leurs parametres principaux.'
+        'net-ips'='Affiche les adresses IPv4 et IPv6 locales et les informations d''interface.'
+        'net-ipv6'='Inspecte l''etat des liaisons IPv4 et IPv6 sans desactiver de protocole.'
+        'net-packetloss'='Envoie plusieurs requetes de test et estime le taux de perte de paquets.'
+        'net-ping'='Teste la connectivite avec plusieurs requetes ping vers une destination choisie.'
+        'net-profile'='Liste les profils DNS personnalises enregistres localement.'
+        'net-profile-apply'='Applique un profil DNS sauvegarde a l''interface reseau selectionnee.'
+        'net-profile-restore'='Restaure la categorie de reseau sauvegardee avant un changement de profil.'
+        'net-profile-save'='Enregistre localement un profil DNS a partir d''une interface et de serveurs choisis.'
+        'net-quality'='Teste plusieurs destinations reseau pour comparer latence et pertes.'
+        'net-release'='Libere le bail DHCP IPv4; la connexion peut etre interrompue jusqu''au renouvellement.'
+        'net-renew'='Demande un nouveau bail DHCP IPv4 pour l''interface reseau.'
+        'net-report'='Exporte les informations et diagnostics reseau dans un rapport JSON.'
+        'net-speed'='Telecharge un petit fichier de test depuis Cloudflare pour estimer le debit; des donnees sont consommees.'
+        'net-tcp-normal'='Sauvegarde puis regle l''autotuning TCP Windows sur Normal.'
+        'net-tcp-restore'='Restaure le reglage d''autotuning TCP precedemment sauvegarde.'
+        'net-tcp-view'='Affiche les reglages TCP actifs sans les modifier.'
+        'network'='Examine les interfaces, la passerelle et la connectivite pour produire un diagnostic reseau.'
+        'network-connections'='Ouvre la fenetre Windows des connexions reseau.'
+        'power-balanced'='Selectionne le plan d''alimentation Equilibre de Windows.'
+        'power-high'='Active Ultimate Performance si Windows le prend en charge; le profil peut augmenter la consommation electrique.'
+        'power-report'='Genere un rapport energie Windows pour diagnostiquer les capacites et problemes d''alimentation.'
+        'powershell-console'='Ouvre une console PowerShell avec elevation administrateur.'
+        'process-priority'='Choisit un processus et applique une priorite temporaire, restauree a la fermeture ou via l''action de restauration.'
+        'process-priority-restore'='Restaure la priorite enregistree par OnexTool pour le processus choisi.'
+        'processes-top'='Trie les processus actifs par consommation memoire; aucune priorite n''est modifiee.'
+        'profile-apply'='Choisit et applique un profil d''optimisation OnexTool sauvegarde.'
+        'profile-delete'='Choisit puis supprime un profil d''optimisation local.'
+        'profile-save'='Enregistre un profil local des reglages pris en charge pour pouvoir le reutiliser.'
+        'resource-monitor'='Ouvre le Moniteur de ressources Windows.'
+        'restore'='Cree un point de restauration Windows avant des modifications systeme; depend de la protection du systeme.'
+        'riot'='Diagnostique Vanguard, TPM 2.0, Secure Boot et services Riot sans contourner les exigences anti-triche.'
+        'riot-guide'='Ouvre l''assistant de reparation Riot et guide les verifications ou la reinstallation officielle de Vanguard.'
+        'scheduled'='Liste des taches planifiees liees au diagnostic; ne les desactive pas automatiquement.'
+        'services'='Ouvre la console Services Windows pour inspecter ou administrer les services.'
+        'services-diagnose'='Affiche l''etat des services Windows concernes sans desactiver de service.'
+        'settings-accent'='Choisit la couleur d''accent de l''interface OnexTool.'
+        'settings-animation-off'='Desactive les animations de navigation et de survol d''OnexTool.'
+        'settings-animation-on'='Active les transitions de navigation et les animations de survol d''OnexTool.'
+        'settings-compact-off'='Restaure la taille standard des tuiles et l''espacement de l''interface.'
+        'settings-compact-on'='Reduit la hauteur des tuiles pour afficher plus de choix a l''ecran.'
+        'settings-export'='Enregistre les preferences OnexTool dans un fichier JSON a l''emplacement choisi.'
+        'settings-import'='Charge un fichier JSON de preferences apres validation de son contenu.'
+        'settings-info'='Affiche le nom, la version et les informations principales d''OnexTool.'
+        'settings-language-en'='Passe l''interface OnexTool en anglais.'
+        'settings-language-fr'='Passe l''interface OnexTool en francais.'
+        'settings-log-backup'='Copie le journal courant dans le dossier local des rapports.'
+        'settings-open-backups'='Ouvre le dossier local des sauvegardes OnexTool.'
+        'settings-open-data'='Ouvre le dossier local des donnees, journaux et rapports OnexTool.'
+        'settings-open-display'='Ouvre les parametres Windows de l''affichage.'
+        'settings-open-log'='Ouvre le fichier journal OnexTool dans l''application associee.'
+        'settings-open-privacy'='Ouvre les parametres de confidentialite Windows.'
+        'settings-open-releases'='Ouvre la page officielle des versions OnexTool sur GitHub.'
+        'settings-open-storage'='Ouvre les parametres de stockage Windows.'
+        'settings-open-update'='Ouvre la page Windows Update des parametres.'
+        'settings-profile-apply'='Choisit et applique un profil d''optimisation sauvegarde.'
+        'settings-profile-delete'='Choisit puis supprime un profil d''optimisation local.'
+        'settings-profile-save'='Enregistre un profil d''optimisation local a partir des reglages pris en charge.'
+        'settings-reset'='Retablit les preferences visuelles et de langue par defaut d''OnexTool.'
+        'settings-startup-off'='Retire le raccourci de demarrage automatique d''OnexTool pour votre compte.'
+        'settings-startup-on'='Ajoute OnexTool au demarrage de votre compte; Windows peut demander une confirmation UAC.'
+        'settings-theme-dark'='Applique le theme sombre a l''interface OnexTool.'
+        'settings-theme-light'='Applique le theme clair a l''interface OnexTool.'
+        'settings-update-check'='Compare la version locale avec la revision publiee sur GitHub.'
+        'sfc'='Lance SFC /scannow pour verifier et tenter de reparer les fichiers systeme proteges.'
+        'shader'='Supprime les caches de shaders detectes; ils seront reconstruits par Windows ou les jeux au prochain lancement.'
+        'startup'='Ouvre les applications de demarrage Windows pour examiner ce qui se lance avec la session.'
+        'store'='Reinitialise le cache du Microsoft Store avec l''outil integre wsreset.'
+        'suggestions-disable'='Desactive les suggestions grand public Windows pour votre compte; sauvegarde registre creee.'
+        'suggestions-enable'='Retablit les suggestions Windows pour votre compte; sauvegarde registre creee.'
+        'sysinfo'='Ouvre Informations systeme (msinfo32) pour afficher le resume materiel et logiciel.'
+        'system-bios'='Affiche le fabricant, la version et les informations BIOS/firmware detectees.'
+        'system-cpu'='Affiche les details du processeur detectes via Windows.'
+        'system-drivers'='Genere un inventaire des pilotes signes detectes sans les modifier.'
+        'system-errors'='Affiche les erreurs systeme recentes du journal d''evenements.'
+        'system-gpu'='Affiche les cartes graphiques et versions de pilote detectees.'
+        'system-installed'='Liste les applications installees detectees dans les emplacements de registre pris en charge.'
+        'system-mainboard'='Affiche le fabricant et le modele de la carte mere exposes par Windows.'
+        'system-memory'='Affiche les barrettes detectees et les indicateurs d''utilisation de la memoire.'
+        'system-os-info'='Affiche l''edition, la version, le build et la duree de fonctionnement de Windows.'
+        'system-partitions'='Liste les partitions et leurs proprietes sans modifier les volumes.'
+        'system-processes'='Affiche les processus les plus consommateurs de ressources.'
+        'system-report'='Exporte un rapport JSON avec les informations systeme detectees.'
+        'system-restore-list'='Liste les points de restauration Windows disponibles.'
+        'system-restore-ui'='Ouvre l''assistant Windows de restauration du systeme.'
+        'system-services'='Affiche l''etat de services systeme essentiels en lecture seule.'
+        'system-smart'='Affiche les compteurs de sante disque exposes par le materiel et Windows.'
+        'system-startup'='Liste les commandes de demarrage detectees via Windows Management Instrumentation.'
+        'system-storage'='Affiche disques, volumes, capacites et espace libre.'
+        'system-temperature'='Affiche les temperatures ACPI si le firmware et les pilotes les exposent.'
+        'system-verify'='Lance SFC en mode verifyonly; analyse les fichiers proteges sans tenter de les reparer.'
+        'task-scheduler'='Ouvre le Planificateur de taches Windows.'
+        'taskmgr'='Ouvre le Gestionnaire des taches Windows.'
+        'telemetry'='Regle le niveau de donnees de diagnostic sur le niveau requis autorise par Windows; sauvegarde et confirmation.'
+        'temp'='Analyse puis nettoie les fichiers temporaires utilisateur selectionnes apres confirmation.'
+        'tpm'='Affiche l''etat TPM et Secure Boot requis par certains jeux; aucune exigence n''est contournee.'
+        'troubleshoot'='Ouvre les utilitaires de resolution des problemes Windows.'
+        'tweak-restore'='Restaure les valeurs de registre sauvegardees par OnexTool; un point de restauration est demande si disponible.'
+        'vc-diagnose'='Recherche les runtimes Visual C++ detectables et signale les versions absentes.'
+        'vgc-start'='Demande confirmation puis demarre le service Riot Vanguard vgc s''il est installe.'
+        'visual'='Selectionne les effets visuels Windows orientes performance; l''interface peut paraitre moins animee.'
+        'windowsupdate'='Ouvre la page Windows Update sans suspendre ni desactiver les mises a jour.'
+        'winget-install-selected'='Ouvre le catalogue WinGet pour choisir plusieurs applications a installer.'
+        'winget-list'='Affiche les paquets installes que WinGet peut reconnaitre.'
+        'winget-search'='Recherche un nom ou un identifiant dans les sources WinGet configurees.'
+        'winget-uninstall'='Demande l''identifiant d''un paquet puis lance sa desinstallation via WinGet.'
+        'winget-update-one'='Demande l''identifiant d''un paquet puis recherche et installe sa mise a jour via WinGet.'
+        'winget-upgrade'='Demande a WinGet de mettre a jour tous les paquets reconnus; chaque resultat est affiche.'
+        'winsock'='Demande confirmation puis reinitialise le catalogue Winsock; un redemarrage peut etre necessaire.'
+        'wsl'='Installe le sous-systeme Windows pour Linux sans distribution; la fonctionnalite peut demander un redemarrage.'
+        'wu-defaults'='Restaure les strategies Windows Update prises en charge par OnexTool a leurs valeurs par defaut.'
+        'wu-policy-restore'='Choisit une sauvegarde OnexTool et restaure les strategies Windows Update sauvegardees.'
+        'wu-reset'='Arrete les services requis et renomme le cache Windows Update afin qu''il soit reconstruit.'
+        'wu-services'='Demarre les services Windows Update necessaires sans les desactiver durablement.'
+        }
+    }
+    $descriptions = $script:ActionTooltipDescriptions
+    if (-not $descriptions.ContainsKey($Action)) { return '' }
+    if ($script:Settings.Language -eq 'en') {
+        $label = Get-LocalizedActionText -Action $Action -Fallback $Action
+        return "Action: $label. Windows may ask for confirmation or a restart for system changes."
+    }
+    return $descriptions[$Action]
+}
+
 function Set-NavigationLayout {
     if ($null -eq $script:SidePanel -or $script:SidePanel.IsDisposed) { return }
     $top = 120
@@ -2107,6 +2410,9 @@ function Set-NavigationLayout {
         $label = $script:NavGroupLabels[$group.Id]
         if ($null -ne $label) {
             $label.Text = Get-NavigationGroupName $group.Id
+            if ($null -ne $script:ToolTip) {
+                $script:ToolTip.SetToolTip($label,(Get-NavigationGroupToolTipText $group.Id))
+            }
             $label.Location = New-Object System.Drawing.Point(20,$top)
             $label.Size = New-Object System.Drawing.Size(($script:SidePanel.ClientSize.Width - 38),12)
         }
@@ -2115,6 +2421,9 @@ function Set-NavigationLayout {
             $button = $script:NavButtonByPage[$page]
             if ($null -eq $button) { continue }
             $button.Text = Get-PageDisplayName $page
+            if ($null -ne $script:ToolTip) {
+                $script:ToolTip.SetToolTip($button,(Get-PageToolTipText $page))
+            }
             $button.Location = New-Object System.Drawing.Point(12,$top)
             $button.Size = New-Object System.Drawing.Size(($script:SidePanel.ClientSize.Width - 24),$height)
             $top += ($height + 3)
@@ -3030,6 +3339,11 @@ function New-ToolButton {
     $b = New-Object System.Windows.Forms.Button
     $b.Text = Get-LocalizedActionText -Action $Action -Fallback $Text
     $b.Tag = $Action
+    $actionTooltip = Get-ActionTooltipText -Action $Action
+    if ([string]::IsNullOrWhiteSpace($actionTooltip)) {
+        throw "Aucune description d'infobulle n'est definie pour l'action '$Action'."
+    }
+    $script:ToolTip.SetToolTip($b,$actionTooltip)
     $height = if ($script:Settings.Compact) { 62 } else { 72 }
     $margin = if ($script:Settings.Compact) { 6 } else { 8 }
     $b.Size = New-Object System.Drawing.Size($W,$height)
@@ -3228,6 +3542,12 @@ function New-InfoCard {
     $valueLabel.AutoEllipsis = $true
     $card.Controls.Add($nameLabel)
     $card.Controls.Add($valueLabel)
+    if ($null -ne $script:ToolTip) {
+        $cardTooltip = "$($nameLabel.Text): $Value"
+        $script:ToolTip.SetToolTip($card,$cardTooltip)
+        $script:ToolTip.SetToolTip($nameLabel,$cardTooltip)
+        $script:ToolTip.SetToolTip($valueLabel,$cardTooltip)
+    }
     return $card
 }
 
@@ -3690,6 +4010,11 @@ $script:Form.StartPosition = 'CenterScreen'
 $script:Form.BackColor = Get-ThemeColor 'Background'
 $script:Form.ForeColor = Get-ThemeColor 'Text'
 $script:Form.Font = New-Object System.Drawing.Font('Segoe UI',9)
+$script:ToolTip = New-Object System.Windows.Forms.ToolTip
+$script:ToolTip.InitialDelay = 500
+$script:ToolTip.ReshowDelay = 120
+$script:ToolTip.AutoPopDelay = 12000
+$script:ToolTip.ShowAlways = $true
 
 $side = New-Object System.Windows.Forms.Panel
 $side.Dock = 'Left'; $side.Width = 224; $side.AutoScroll = $true
@@ -3716,7 +4041,7 @@ $brand.Font = New-Object System.Drawing.Font('Segoe UI',12,[System.Drawing.FontS
 $side.Controls.Add($brand)
 $versionLabel = New-Object System.Windows.Forms.Label
 $versionLabel.Name = 'VersionLabel'
-$versionLabel.Text = "WINDOWS UTILITY TOOLKIT $([char]0x2022) VERSION 2.0.8"
+$versionLabel.Text = "WINDOWS UTILITY TOOLKIT $([char]0x2022) VERSION 2.0.9"
 $versionLabel.Location = New-Object System.Drawing.Point(20,72)
 $versionLabel.Size = New-Object System.Drawing.Size(190,16)
 $versionLabel.ForeColor = Get-ThemeColor 'Muted'
@@ -3740,6 +4065,7 @@ foreach ($group in $script:NavigationGroups) {
     $label.Text = Get-NavigationGroupName $group.Id
     $label.AutoEllipsis = $true
     $label.Font = New-Object System.Drawing.Font('Segoe UI',7,[System.Drawing.FontStyle]::Bold)
+    $script:ToolTip.SetToolTip($label,(Get-NavigationGroupToolTipText $group.Id))
     $side.Controls.Add($label)
     $script:NavGroupLabels[$group.Id] = $label
 }
@@ -3749,6 +4075,7 @@ for ($i = 0; $i -lt $pages.Count; $i++) {
     $b = New-Object System.Windows.Forms.Button
     $b.Text = Get-PageDisplayName $pages[$i]
     $b.Tag = $pages[$i]
+    $script:ToolTip.SetToolTip($b,(Get-PageToolTipText ([string]$pages[$i])))
     $b.Image = New-OnexIconBitmap -Name (Get-PageIconName $pages[$i]) -Size 18 -Color (Get-ThemeColor 'Accent')
     $b.ImageAlign = 'MiddleLeft'
     $b.TextImageRelation = 'ImageBeforeText'
@@ -3917,6 +4244,10 @@ $script:Form.Add_Resize({ & $resizePage })
 $script:Form.Add_FormClosing({
     Stop-PageAnimation
     Stop-ButtonHoverAnimation
+    if ($null -ne $script:ToolTip) {
+        $script:ToolTip.Dispose()
+        $script:ToolTip = $null
+    }
     Write-Log 'Fermeture OnexTool.'
 })
 
@@ -3966,6 +4297,15 @@ if ($env:ONEXTOOL_SELFTEST -eq '1') {
         }
         foreach ($button in $script:NavButtons) {
             if (-not (Test-OnexIconBitmap -Bitmap $button.Image)) { throw "Icone manquante pour la page $($button.Tag)." }
+            if ([string]::IsNullOrWhiteSpace($script:ToolTip.GetToolTip($button)) -or
+                [string]::IsNullOrWhiteSpace((Get-PageToolTipText ([string]$button.Tag)))) {
+                throw "Infobulle manquante pour le menu $($button.Tag)."
+            }
+        }
+        foreach ($groupLabel in $script:NavGroupLabels.Values) {
+            if ([string]::IsNullOrWhiteSpace($script:ToolTip.GetToolTip($groupLabel))) {
+                throw "Infobulle manquante pour le groupe de navigation $($groupLabel.Tag)."
+            }
         }
         $savedLanguage = $script:Settings.Language
         try {
@@ -3973,6 +4313,27 @@ if ($env:ONEXTOOL_SELFTEST -eq '1') {
             $networkLabel = Get-PageDisplayName 'Network'
             if (-not $networkLabel.Contains([string][char]0x00E9) -or $networkLabel -match '[\uD800-\uDBFF]') {
                 throw 'Le nom localise du reseau est invalide.'
+            }
+            foreach ($pageName in $pages) {
+                if ([string]::IsNullOrWhiteSpace((Get-PageToolTipText $pageName))) {
+                    throw "Infobulle francaise manquante pour la page $pageName."
+                }
+            }
+            foreach ($groupId in @('Overview','Personalize','System','Apps','More')) {
+                if ([string]::IsNullOrWhiteSpace((Get-NavigationGroupToolTipText $groupId))) {
+                    throw "Infobulle francaise manquante pour le groupe $groupId."
+                }
+            }
+            $script:Settings.Language = 'en'
+            foreach ($pageName in $pages) {
+                if ([string]::IsNullOrWhiteSpace((Get-PageToolTipText $pageName))) {
+                    throw "English tooltip missing for page $pageName."
+                }
+            }
+            foreach ($groupId in @('Overview','Personalize','System','Apps','More')) {
+                if ([string]::IsNullOrWhiteSpace((Get-NavigationGroupToolTipText $groupId))) {
+                    throw "English tooltip missing for group $groupId."
+                }
             }
         } finally { $script:Settings.Language = $savedLanguage }
         foreach ($pageName in $pages) {
@@ -3991,6 +4352,9 @@ if ($env:ONEXTOOL_SELFTEST -eq '1') {
                     if ($null -eq $cardIcon -or -not (Test-OnexIconBitmap -Bitmap $cardIcon.Image)) {
                         throw 'Une carte systeme ne contient pas de pictogramme.'
                     }
+                    if ([string]::IsNullOrWhiteSpace($script:ToolTip.GetToolTip($card))) {
+                        throw 'Une carte systeme ne contient pas son detail complet au survol.'
+                    }
                     if ($card.Width -lt 300 -or $card.Height -lt 100 -or
                         $card.Controls['CardValue'].Top -le $card.Controls['CardTitle'].Bottom) {
                         throw 'Une carte systeme ne respecte pas la nouvelle hierarchie visuelle.'
@@ -4004,6 +4368,10 @@ if ($env:ONEXTOOL_SELFTEST -eq '1') {
                 }
                 if ($actionButton.Image.Width -ne 38 -or $actionButton.Image.Height -ne 38) {
                     throw "Badge d''action invalide pour '$($actionButton.Tag)' sur la page $pageName."
+                }
+                if ([string]::IsNullOrWhiteSpace((Get-ActionTooltipText -Action ([string]$actionButton.Tag))) -or
+                    [string]::IsNullOrWhiteSpace($script:ToolTip.GetToolTip($actionButton))) {
+                    throw "Infobulle descriptive manquante pour '$($actionButton.Tag)' sur la page $pageName."
                 }
             }
             if ($pageName -in @('Tweaks','Cleaner','Gaming','Network','System','Tools','Settings') -and $visibleActions.Count -lt 20) {
@@ -4019,6 +4387,9 @@ if ($env:ONEXTOOL_SELFTEST -eq '1') {
                 foreach ($actionId in $visibleActions) {
                     if ((Get-LocalizedActionText -Action $actionId -Fallback '__MISSING_TRANSLATION__') -eq '__MISSING_TRANSLATION__') {
                         throw "Traduction anglaise manquante pour le bouton '$actionId' sur la page $pageName."
+                    }
+                    if ([string]::IsNullOrWhiteSpace((Get-ActionTooltipText -Action $actionId))) {
+                        throw "Infobulle anglaise manquante pour le bouton '$actionId' sur la page $pageName."
                     }
                 }
             } finally { $script:Settings.Language = $savedLanguage }

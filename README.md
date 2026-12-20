@@ -18,7 +18,7 @@ Le script demande les droits administrateur par UAC. Il peut aussi être enregis
 
 ## Fonctionnalités
 
-- Interface sombre ou claire responsive, accents personnalisables, choix centrés, mode compact, langues française/anglaise et transitions facultatives.
+- Interface sombre ou claire responsive, accents personnalisables, titres et navigation rehaussés d’emojis discrets, cartes d’information illustrées, choix centrés, mode compact, états d’opération lisibles et langues française/anglaise.
 - Tableau de bord : version et build Windows, CPU, mémoire, GPU, disque système, BIOS, TPM, Secure Boot et état du service Windows Update.
 - Tweaks : Game Mode, effets visuels, plans d’alimentation, démarrage, applications en arrière-plan, Explorer, suggestions, priorités temporaires, processus, diagnostics CPU/RAM/GPU, profils et restauration des valeurs de registre sauvegardées. Les actions avancées demandent confirmation.
 - Cleaner : estimation avant nettoyage, fichiers temporaires, miniatures, caches navigateurs et shaders, journaux/crash dumps utilisateur, Prefetch avec sauvegarde, Corbeille, téléchargements vers la Corbeille, recherche de gros fichiers, historique et tâche planifiée limitée aux fichiers TEMP utilisateur.

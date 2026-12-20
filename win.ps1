@@ -2,7 +2,7 @@
 # Compatible Windows 10/11 - Windows PowerShell 5.1 uniquement
 <#
 ONEXTOOL - Windows Utility Toolkit
-Version 2.0.2 | Windows 10 / Windows 11 | Windows PowerShell 5.1
+Version 2.0.3 | Windows 10 / Windows 11 | Windows PowerShell 5.1
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -19,7 +19,7 @@ $script:ScriptSource = if ($PSCommandPath -and (Test-Path -LiteralPath $PSComman
 }
 $script:ElevatedTempPath = $null
 $script:AppName = 'ONEXTOOL'
-$script:Version = '2.0.2'
+$script:Version = '2.0.3'
 $script:DataRoot = Join-Path $env:LOCALAPPDATA 'OnexTool'
 $script:LogPath = Join-Path $script:DataRoot 'Logs\OnexTool.log'
 $script:RegistryBackupPath = Join-Path $script:DataRoot 'Backups\Registry'
@@ -44,6 +44,7 @@ $script:ActionPanel = $null
 $script:PageAnimationTimer = $null
 $script:PageAnimationEntries = @()
 $script:NavButtons = @()
+$script:IconCache = @{}
 $script:SidePanel = $null
 $script:SideFoot = $null
 $script:BrandMark = $null
@@ -202,20 +203,20 @@ function Invoke-Logged {
     if ($script:Busy) { return }
     $script:Busy = $true
     if ($null -ne $script:Progress) { $script:Progress.Style = 'Marquee' }
-    if ($null -ne $script:Status) { $script:Status.Text = "$([char]0x23F3) En cours : $Name" }
+    if ($null -ne $script:Status) { $script:Status.Text = "En cours : $Name" }
     Write-Log "Debut : $Name"
     try {
         & $Action
         Write-Log "Termine : $Name" 'SUCCESS'
         if ($NeedsRestart) {
             Write-Log 'Un redemarrage peut etre necessaire.' 'WARN'
-            if ($null -ne $script:Status) { $script:Status.Text = ("$([char]0xD83D)$([char]0xDD04) Termin$([char]0x00E9) $([char]0x2014) red$([char]0x00E9)marrage recommand$([char]0x00E9)") }
+            if ($null -ne $script:Status) { $script:Status.Text = "Termin$([char]0x00E9) - red$([char]0x00E9)marrage recommand$([char]0x00E9)" }
         } elseif ($null -ne $script:Status) {
-            $script:Status.Text = ("$([char]0x2705) Op$([char]0x00E9)ration termin$([char]0x00E9)e")
+            $script:Status.Text = "Op$([char]0x00E9)ration termin$([char]0x00E9)e"
         }
     } catch {
         Write-Log ("Echec : {0} - {1}" -f $Name, $_.Exception.Message) 'ERROR'
-        if ($null -ne $script:Status) { $script:Status.Text = ("$([char]0x26A0)$([char]0xFE0F) Erreur $([char]0x2014) consultez le journal") }
+        if ($null -ne $script:Status) { $script:Status.Text = "Erreur - consultez le journal" }
         [System.Windows.Forms.MessageBox]::Show(
             $_.Exception.Message, 'OnexTool - Erreur',
             [System.Windows.Forms.MessageBoxButtons]::OK,
@@ -1476,30 +1477,294 @@ function Set-ControlTheme {
 
 function Apply-UiTheme {
     if ($null -eq $script:Form -or $script:Form.IsDisposed) { return }
+    $accent = Get-ThemeColor 'Accent'
     $script:Form.BackColor = Get-ThemeColor 'Background'
     $script:Form.ForeColor = Get-ThemeColor 'Text'
     foreach ($control in $script:Form.Controls) { Set-ControlTheme -Control $control }
-    if ($null -ne $script:BrandMark) { $script:BrandMark.BackColor = Get-ThemeColor 'Accent' }
+    if ($null -ne $script:BrandMark) {
+        $script:BrandMark.Image = New-OnexIconBitmap -Name 'Brand' -Size 34 -Color $accent
+    }
+    foreach ($button in $script:NavButtons) {
+        $button.Image = New-OnexIconBitmap -Name (Get-PageIconName ([string]$button.Tag)) -Size 18 -Color $accent
+    }
+    if ($null -ne $script:PageBody) {
+        $sectionIcon = $script:PageBody.Controls['SectionIcon']
+        if ($null -ne $sectionIcon) {
+            $sectionIcon.Image = New-OnexIconBitmap -Name (Get-PageIconName $script:CurrentPage) -Size 28 -Color $accent
+        }
+    }
+    if ($null -ne $script:ActionPanel) {
+        foreach ($card in $script:ActionPanel.Controls | Where-Object { $_.Tag -eq 'InfoCard' }) {
+            $cardIcon = $card.Controls['CardIcon']
+            if ($null -ne $cardIcon) {
+                $cardIcon.Image = New-OnexIconBitmap -Name (Get-InfoCardIconName $card.Name) -Size 16 -Color $accent
+            }
+        }
+    }
 }
 
 function Get-PageDisplayName {
     param([string]$Page)
     if ($script:Settings.Language -eq 'en') {
         $english = @{
-            Dashboard=("$([char]0xD83C)$([char]0xDFE0) Dashboard"); Tweaks=("$([char]0x2699)$([char]0xFE0F) Tweaks"); Repair=("$([char]0xD83D)$([char]0xDEE0)$([char]0xFE0F) Repair"); Gaming=("$([char]0xD83C)$([char]0xDFAE) Gaming")
-            Install=("$([char]0xD83D)$([char]0xDCE6) Install"); Config=("$([char]0xD83E)$([char]0xDDE9) Windows Features"); Updates=("$([char]0xD83D)$([char]0xDD04) Updates"); Tools=("$([char]0xD83E)$([char]0xDDF0) Tools")
-            Logs=("$([char]0xD83D)$([char]0xDCCB) Activity Log"); Cleaner=("$([char]0xD83E)$([char]0xDDF9) Cleaner"); Network=("$([char]0xD83C)$([char]0xDF10) Network"); System=("$([char]0xD83D)$([char]0xDCBB) System"); Settings=("$([char]0x2728) Settings")
+            Dashboard='Dashboard'; Tweaks='Tweaks'; Repair='Repair'; Gaming='Gaming'
+            Install='Install'; Config='Windows Features'; Updates='Updates'; Tools='Tools'
+            Logs='Activity Log'; Cleaner='Cleaner'; Network='Network'; System='System'; Settings='Settings'
         }
         if ($english.ContainsKey($Page)) { return $english[$Page] }
     } else {
         $french = @{
-            Dashboard=("$([char]0xD83C)$([char]0xDFE0) Accueil"); Tweaks=("$([char]0x2699)$([char]0xFE0F) Optimisations"); Repair=("$([char]0xD83D)$([char]0xDEE0)$([char]0xFE0F) R$([char]0x00E9)paration"); Gaming=("$([char]0xD83C)$([char]0xDFAE) Jeux")
-            Install=("$([char]0xD83D)$([char]0xDCE6) Installation"); Config=("$([char]0xD83E)$([char]0xDDE9) Configuration"); Updates=("$([char]0xD83D)$([char]0xDD04) Mises $([char]0x00E0) jour"); Tools=("$([char]0xD83E)$([char]0xDDF0) Outils")
-            Logs=("$([char]0xD83D)$([char]0xDCCB) Journal"); Cleaner=("$([char]0xD83E)$([char]0xDDF9) Nettoyage"); Network=("$([char]0xD83C)$([char]0xDF10) R$([char]0x00E9)seau"); System=("$([char]0xD83D)$([char]0xDCBB) Syst$([char]0x00E8)me"); Settings=("$([char]0x2728) R$([char]0x00E9)glages")
+            Dashboard='Accueil'; Tweaks='Optimisations'; Repair=("R$([char]0x00E9)paration"); Gaming='Jeux'
+            Install='Installation'; Config='Configuration'; Updates=("Mises $([char]0x00E0) jour"); Tools='Outils'
+            Logs='Journal'; Cleaner='Nettoyage'; Network=("R$([char]0x00E9)seau"); System=("Syst$([char]0x00E8)me"); Settings=("R$([char]0x00E9)glages")
         }
         if ($french.ContainsKey($Page)) { return $french[$Page] }
     }
     return $Page
+}
+
+function Get-PageIconName {
+    param([string]$Page)
+    $icons = @{
+        Dashboard='Dashboard'; Tweaks='Sliders'; Repair='Repair'; Gaming='Gaming'
+        Cleaner='Cleaner'; Network='Network'; System='System'; Install='Install'
+        Config='Settings'; Updates='Updates'; Tools='Tools'; Settings='Settings'; Logs='Logs'
+    }
+    if ($icons.ContainsKey($Page)) { return $icons[$Page] }
+    return 'System'
+}
+
+function Get-InfoCardIconName {
+    param([string]$Name)
+    $icons = @{
+        Windows='Windows'; Version='Tag'; Build='Build'; CPU='CPU'; RAM='RAM'; GPU='GPU'
+        Disque='Drive'; BIOS='CPU'; TPM='Shield'; SecureBoot='ShieldCheck'
+        WindowsUpdate='Updates'; DotNet4='Cube'
+    }
+    if ($icons.ContainsKey($Name)) { return $icons[$Name] }
+    return 'System'
+}
+
+function Test-OnexIconBitmap {
+    param([System.Drawing.Bitmap]$Bitmap)
+    if ($null -eq $Bitmap) { return $false }
+    for ($x = 0; $x -lt $Bitmap.Width; $x++) {
+        for ($y = 0; $y -lt $Bitmap.Height; $y++) {
+            if ($Bitmap.GetPixel($x,$y).A -gt 0) { return $true }
+        }
+    }
+    return $false
+}
+
+function New-OnexIconBitmap {
+    param(
+        [string]$Name,
+        [int]$Size = 20,
+        [System.Drawing.Color]$Color = [System.Drawing.Color]::Empty
+    )
+    if ($Color.IsEmpty) { $Color = [System.Drawing.Color]::FromArgb(82,163,255) }
+    $key = '{0}|{1}|{2}' -f $Name,$Size,$Color.ToArgb()
+    if ($script:IconCache.ContainsKey($key)) { return $script:IconCache[$key] }
+
+    $bitmap = New-Object System.Drawing.Bitmap($Size,$Size)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+    $stroke = [Math]::Max(1,[int]($Size / 12))
+    $inset = [Math]::Max(2,[int]($Size * 0.18))
+    $middle = [int]($Size / 2)
+    $pen = New-Object System.Drawing.Pen($Color,$stroke)
+    $brush = New-Object System.Drawing.SolidBrush($Color)
+    $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+    try {
+        switch ($Name) {
+            'Dashboard' {
+                $cell = [Math]::Max(3,[int](($Size - 3 * $inset) / 2))
+                $graphics.DrawRectangle($pen,$inset,$inset,$cell,$cell)
+                $graphics.DrawRectangle($pen,($inset * 2 + $cell),$inset,$cell,$cell)
+                $graphics.DrawRectangle($pen,$inset,($inset * 2 + $cell),$cell,$cell)
+                $graphics.DrawRectangle($pen,($inset * 2 + $cell),($inset * 2 + $cell),$cell,$cell)
+            }
+            'Sliders' {
+                foreach ($row in 0..2) {
+                    $y = $inset + ($row * [int](($Size - 2 * $inset) / 2))
+                    $graphics.DrawLine($pen,$inset,$y,($Size - $inset),$y)
+                }
+                $graphics.FillEllipse($brush,([int]($Size * 0.34) - 2),($inset - 2),5,5)
+                $graphics.FillEllipse($brush,([int]($Size * 0.68) - 2),([int]($Size / 2) - 2),5,5)
+                $graphics.FillEllipse($brush,([int]($Size * 0.48) - 2),($Size - $inset - 2),5,5)
+            }
+            'Repair' {
+                $graphics.DrawEllipse($pen,$inset,$inset,($Size - 2 * $inset),($Size - 2 * $inset))
+                $graphics.DrawLine($pen,$middle,($inset + 3),$middle,($Size - $inset - 3))
+                $graphics.DrawLine($pen,($inset + 3),$middle,($Size - $inset - 3),$middle)
+            }
+            'Gaming' {
+                $graphics.DrawRectangle($pen,$inset,([int]($Size * 0.28)),($Size - 2 * $inset),([int]($Size * 0.48)))
+                $graphics.DrawLine($pen,([int]($Size * 0.34)),([int]($Size * 0.40)),([int]($Size * 0.34)),([int]($Size * 0.62)))
+                $graphics.DrawLine($pen,([int]($Size * 0.23)),([int]($Size * 0.51)),([int]($Size * 0.45)),([int]($Size * 0.51)))
+                $graphics.FillEllipse($brush,([int]($Size * 0.62)),([int]($Size * 0.40)),4,4)
+                $graphics.FillEllipse($brush,([int]($Size * 0.74)),([int]($Size * 0.56)),4,4)
+            }
+            'Cleaner' {
+                $graphics.DrawLine($pen,($inset + 2),($inset + 1),($Size - $inset - 3),($Size - $inset - 4))
+                $graphics.DrawLine($pen,($Size - $inset - 5),($Size - $inset - 7),($Size - 2),($Size - 2))
+                $graphics.DrawLine($pen,($Size - $inset - 2),($Size - $inset - 5),($Size - 4),($Size - 2))
+                $graphics.DrawLine($pen,($Size - $inset),($Size - $inset - 3),($Size - 6),($Size - 2))
+            }
+            'Network' {
+                $graphics.DrawLine($pen,$middle,$inset,($Size - $inset),([int]($Size * 0.72)))
+                $graphics.DrawLine($pen,$middle,$inset,$inset,([int]($Size * 0.72)))
+                $graphics.DrawLine($pen,$inset,([int]($Size * 0.72)),($Size - $inset),([int]($Size * 0.72)))
+                foreach ($point in @(@($middle,$inset),@($inset,[int]($Size * 0.72)),@(($Size - $inset),[int]($Size * 0.72)))) {
+                    $graphics.FillEllipse($brush,($point[0] - 3),($point[1] - 3),6,6)
+                }
+            }
+            'System' {
+                $graphics.DrawRectangle($pen,$inset,$inset,($Size - 2 * $inset),([int]($Size * 0.55)))
+                $graphics.DrawLine($pen,$middle,([int]($Size * 0.73)),$middle,($Size - $inset))
+                $graphics.DrawLine($pen,([int]($Size * 0.30)),($Size - $inset),([int]($Size * 0.70)),($Size - $inset))
+            }
+            'Install' {
+                $graphics.DrawRectangle($pen,$inset,([int]($Size * 0.38)),($Size - 2 * $inset),([int]($Size * 0.42)))
+                $graphics.DrawLine($pen,$middle,$inset,$middle,([int]($Size * 0.62)))
+                $graphics.DrawLine($pen,([int]($Size * 0.34)),([int]($Size * 0.48)),$middle,([int]($Size * 0.62)))
+                $graphics.DrawLine($pen,([int]($Size * 0.66)),([int]($Size * 0.48)),$middle,([int]($Size * 0.62)))
+            }
+            { $_ -in @('Settings','Config') } {
+                $outer = [int]($Size * 0.38)
+                $inner = [int]($Size * 0.14)
+                $graphics.DrawEllipse($pen,($middle - $outer),($middle - $outer),($outer * 2),($outer * 2))
+                $graphics.DrawEllipse($pen,($middle - $inner),($middle - $inner),($inner * 2),($inner * 2))
+                foreach ($angle in 0..7) {
+                    $radians = $angle * [Math]::PI / 4
+                    $x1 = $middle + [int]([Math]::Cos($radians) * ($outer + 1))
+                    $y1 = $middle + [int]([Math]::Sin($radians) * ($outer + 1))
+                    $x2 = $middle + [int]([Math]::Cos($radians) * ($outer + 4))
+                    $y2 = $middle + [int]([Math]::Sin($radians) * ($outer + 4))
+                    $graphics.DrawLine($pen,$x1,$y1,$x2,$y2)
+                }
+            }
+            'Updates' {
+                $graphics.DrawArc($pen,$inset,$inset,($Size - 2 * $inset),($Size - 2 * $inset),35,135)
+                $graphics.DrawArc($pen,$inset,$inset,($Size - 2 * $inset),($Size - 2 * $inset),215,135)
+                $graphics.DrawLine($pen,($Size - $inset - 1),($inset + 2),($Size - $inset - 1),($inset + 7))
+                $graphics.DrawLine($pen,($inset + 1),($Size - $inset - 2),($inset + 6),($Size - $inset - 2))
+            }
+            'Tools' {
+                $graphics.DrawLine($pen,$inset,$inset,($Size - $inset),($Size - $inset))
+                $graphics.DrawLine($pen,($Size - $inset),$inset,$inset,($Size - $inset))
+                $graphics.DrawEllipse($pen,($inset - 1),($inset - 1),5,5)
+                $graphics.DrawEllipse($pen,($Size - $inset - 4),($Size - $inset - 4),5,5)
+            }
+            'Logs' {
+                $graphics.DrawRectangle($pen,($inset + 2),$inset,($Size - 2 * $inset - 3),($Size - 2 * $inset))
+                foreach ($row in 0..2) {
+                    $y = $inset + 4 + ($row * [int](($Size - 2 * $inset - 6) / 3))
+                    $graphics.DrawLine($pen,($inset + 5),$y,($Size - $inset - 2),$y)
+                }
+            }
+            'Windows' {
+                $half = [int](($Size - 3 * $inset) / 2)
+                $graphics.DrawRectangle($pen,$inset,$inset,$half,$half)
+                $graphics.DrawRectangle($pen,($inset * 2 + $half),$inset,$half,$half)
+                $graphics.DrawRectangle($pen,$inset,($inset * 2 + $half),$half,$half)
+                $graphics.DrawRectangle($pen,($inset * 2 + $half),($inset * 2 + $half),$half,$half)
+            }
+            'Tag' {
+                $points = [System.Drawing.Point[]]@(
+                    (New-Object System.Drawing.Point($inset,$inset)),
+                    (New-Object System.Drawing.Point(($Size - $inset),$inset)),
+                    (New-Object System.Drawing.Point(($Size - $inset),($Size - $inset))),
+                    (New-Object System.Drawing.Point($inset,($Size - $inset)))
+                )
+                $graphics.DrawPolygon($pen,$points)
+                $graphics.FillEllipse($brush,($inset + 3),($inset + 3),3,3)
+            }
+            'Build' {
+                foreach ($row in 0..2) {
+                    $y = $inset + ($row * [int](($Size - 2 * $inset) / 3))
+                    $graphics.DrawLine($pen,$inset,$y,($Size - $inset),$y)
+                }
+            }
+            { $_ -in @('CPU','RAM','GPU','Drive') } {
+                if ($Name -eq 'CPU') {
+                    $graphics.DrawRectangle($pen,($inset + 3),($inset + 3),($Size - 2 * $inset - 6),($Size - 2 * $inset - 6))
+                    $graphics.DrawRectangle($pen,($inset + 6),($inset + 6),($Size - 2 * $inset - 12),($Size - 2 * $inset - 12))
+                    foreach ($edge in 0..2) {
+                        $offset = $inset + 4 + ($edge * [int](($Size - 2 * $inset - 8) / 2))
+                        $graphics.DrawLine($pen,$offset,1,$offset,$inset + 2)
+                        $graphics.DrawLine($pen,$offset,($Size - $inset - 2),$offset,($Size - 2))
+                        $graphics.DrawLine($pen,1,$offset,$inset + 2,$offset)
+                        $graphics.DrawLine($pen,($Size - $inset - 2),$offset,($Size - 2),$offset)
+                    }
+                } elseif ($Name -eq 'RAM') {
+                    $graphics.DrawRectangle($pen,$inset,([int]($Size * 0.30)),($Size - 2 * $inset),([int]($Size * 0.38)))
+                    foreach ($column in 0..3) {
+                        $x = $inset + 3 + ($column * [int](($Size - 2 * $inset - 6) / 4))
+                        $graphics.DrawLine($pen,$x,([int]($Size * 0.38)),$x,([int]($Size * 0.58)))
+                    }
+                    $graphics.DrawLine($pen,($inset + 3),([int]($Size * 0.72)),($Size - $inset - 3),([int]($Size * 0.72)))
+                } elseif ($Name -eq 'GPU') {
+                    $graphics.DrawRectangle($pen,$inset,([int]($Size * 0.28)),($Size - 2 * $inset),([int]($Size * 0.48)))
+                    $graphics.DrawEllipse($pen,([int]($Size * 0.32)),([int]($Size * 0.38)),([int]($Size * 0.24)),([int]($Size * 0.24)))
+                    $graphics.DrawLine($pen,($Size - $inset),([int]($Size * 0.42)),($Size - 2),([int]($Size * 0.42)))
+                    $graphics.DrawLine($pen,($Size - $inset),([int]($Size * 0.57)),($Size - 2),([int]($Size * 0.57)))
+                } else {
+                    $graphics.DrawRectangle($pen,$inset,([int]($Size * 0.26)),($Size - 2 * $inset),([int]($Size * 0.50)))
+                    $graphics.DrawLine($pen,($inset + 3),([int]($Size * 0.51)),($Size - $inset - 3),([int]($Size * 0.51)))
+                    $graphics.FillEllipse($brush,($Size - $inset - 5),([int]($Size * 0.61)),2,2)
+                }
+            }
+            { $_ -in @('Shield','ShieldCheck') } {
+                $points = [System.Drawing.Point[]]@(
+                    (New-Object System.Drawing.Point($middle,$inset)),
+                    (New-Object System.Drawing.Point(($Size - $inset),($inset + 3))),
+                    (New-Object System.Drawing.Point(($Size - $inset - 2),([int]($Size * 0.60)))),
+                    (New-Object System.Drawing.Point($middle,($Size - $inset))),
+                    (New-Object System.Drawing.Point(($inset + 2),([int]($Size * 0.60)))),
+                    (New-Object System.Drawing.Point($inset,($inset + 3)))
+                )
+                $graphics.DrawPolygon($pen,$points)
+                if ($Name -eq 'ShieldCheck') {
+                    $graphics.DrawLine($pen,([int]($Size * 0.30)),([int]($Size * 0.51)),([int]($Size * 0.45)),([int]($Size * 0.66)))
+                    $graphics.DrawLine($pen,([int]($Size * 0.45)),([int]($Size * 0.66)),([int]($Size * 0.72)),([int]($Size * 0.37)))
+                } else {
+                    $graphics.DrawRectangle($pen,([int]($Size * 0.37)),([int]($Size * 0.46)),([int]($Size * 0.26)),([int]($Size * 0.20)))
+                    $graphics.DrawArc($pen,([int]($Size * 0.40)),([int]($Size * 0.33)),([int]($Size * 0.20)),([int]($Size * 0.24)),180,180)
+                }
+            }
+            'Cube' {
+                $graphics.DrawPolygon($pen,[System.Drawing.Point[]]@(
+                    (New-Object System.Drawing.Point($middle,$inset)),
+                    (New-Object System.Drawing.Point(($Size - $inset),([int]($Size * 0.33)))),
+                    (New-Object System.Drawing.Point(($Size - $inset),([int]($Size * 0.68)))),
+                    (New-Object System.Drawing.Point($middle,($Size - $inset))),
+                    (New-Object System.Drawing.Point($inset,([int]($Size * 0.68)))),
+                    (New-Object System.Drawing.Point($inset,([int]($Size * 0.33))))
+                ))
+                $graphics.DrawLine($pen,$middle,$inset,$middle,($Size - $inset))
+                $graphics.DrawLine($pen,$inset,([int]($Size * 0.33)),$middle,([int]($Size * 0.52)))
+                $graphics.DrawLine($pen,($Size - $inset),([int]($Size * 0.33)),$middle,([int]($Size * 0.52)))
+            }
+            'Brand' {
+                $graphics.DrawEllipse($pen,$inset,$inset,($Size - 2 * $inset),($Size - 2 * $inset))
+                $graphics.DrawLine($pen,([int]($Size * 0.36)),([int]($Size * 0.36)),([int]($Size * 0.64)),([int]($Size * 0.64)))
+                $graphics.DrawLine($pen,([int]($Size * 0.64)),([int]($Size * 0.36)),([int]($Size * 0.36)),([int]($Size * 0.64)))
+            }
+            default {
+                $graphics.DrawEllipse($pen,$inset,$inset,($Size - 2 * $inset),($Size - 2 * $inset))
+                $graphics.DrawLine($pen,$middle,$inset,$middle,($Size - $inset))
+            }
+        }
+    } finally {
+        $pen.Dispose()
+        $brush.Dispose()
+        $graphics.Dispose()
+    }
+    $script:IconCache[$key] = $bitmap
+    return $bitmap
 }
 
 function Get-LocalizedActionText {
@@ -1607,7 +1872,7 @@ function Set-NavigationLayout {
     $height = [Math]::Max(28,[Math]::Min(43,[int](($bottom - $top - ($gap * [Math]::Max(0,($script:NavButtons.Count - 1)))) / [Math]::Max(1,$script:NavButtons.Count))))
     for ($i = 0; $i -lt $script:NavButtons.Count; $i++) {
         $button = $script:NavButtons[$i]
-        $button.Text = '   ' + (Get-PageDisplayName ([string]$button.Tag))
+        $button.Text = Get-PageDisplayName ([string]$button.Tag)
         $button.Location = New-Object System.Drawing.Point(12,($top + ($i * ($height + $gap))))
         $button.Size = New-Object System.Drawing.Size(200,$height)
     }
@@ -2549,19 +2814,23 @@ function New-SectionTitle {
             'Logs' { $Text=("Historique des op$([char]0x00E9)rations"); $Sub=("Retrouvez les actions, r$([char]0x00E9)sultats et erreurs dans le journal.") }
         }
     }
-    $pageIcons = @{
-        Dashboard=("$([char]0xD83C)$([char]0xDFE0)"); Tweaks=("$([char]0x2699)$([char]0xFE0F)"); Repair=("$([char]0xD83D)$([char]0xDEE0)$([char]0xFE0F)"); Gaming=("$([char]0xD83C)$([char]0xDFAE)"); Cleaner=("$([char]0xD83E)$([char]0xDDF9)")
-        Network=("$([char]0xD83C)$([char]0xDF10)"); System=("$([char]0xD83D)$([char]0xDCBB)"); Install=("$([char]0xD83D)$([char]0xDCE6)"); Config=("$([char]0xD83E)$([char]0xDDE9)"); Updates=("$([char]0xD83D)$([char]0xDD04)")
-        Tools=("$([char]0xD83E)$([char]0xDDF0)"); Settings=("$([char]0x2728)"); Logs=("$([char]0xD83D)$([char]0xDCCB)")
-    }
-    if ($pageIcons.ContainsKey($script:CurrentPage)) { $Text = $pageIcons[$script:CurrentPage] + '  ' + $Text }
+    $icon = New-Object System.Windows.Forms.PictureBox
+    $icon.Name = 'SectionIcon'
+    $icon.Location = New-Object System.Drawing.Point(4,4)
+    $icon.Size = New-Object System.Drawing.Size(32,32)
+    $icon.SizeMode = 'Zoom'
+    $icon.BackColor = [System.Drawing.Color]::Transparent
+    $icon.Image = New-OnexIconBitmap -Name (Get-PageIconName $script:CurrentPage) -Size 28 -Color (Get-ThemeColor 'Accent')
+    $script:PageBody.Controls.Add($icon)
     $t = New-Object System.Windows.Forms.Label
     $t.Text = $Text
     $t.Name = 'SectionTitle'
-    $t.AutoSize = $true
+    $t.AutoSize = $false
+    $t.AutoEllipsis = $true
+    $t.Size = New-Object System.Drawing.Size([Math]::Max(200,($script:PageBody.ClientSize.Width - 48)),38)
     $t.ForeColor = Get-ThemeColor 'Text'
     $t.Font = New-Object System.Drawing.Font('Segoe UI',21,[System.Drawing.FontStyle]::Bold)
-    $t.Location = New-Object System.Drawing.Point(4,4)
+    $t.Location = New-Object System.Drawing.Point(44,4)
     $script:PageBody.Controls.Add($t)
     if ($Sub) {
         $s = New-Object System.Windows.Forms.Label
@@ -2577,21 +2846,25 @@ function New-SectionTitle {
 
 function New-InfoCard {
     param([string]$Name,[string]$Value,[int]$Width = 270)
-    $icons = @{
-        Windows=("$([char]0xD83E)$([char]0xDE9F)"); Version=("$([char]0xD83C)$([char]0xDFF7)$([char]0xFE0F)"); Build=("$([char]0xD83D)$([char]0xDD22)"); CPU=("$([char]0xD83E)$([char]0xDDE0)"); RAM=("$([char]0xD83D)$([char]0xDCBE)"); GPU=("$([char]0xD83C)$([char]0xDFAE)")
-        Disque=("$([char]0xD83D)$([char]0xDCBD)"); BIOS=("$([char]0x2699)$([char]0xFE0F)"); TPM=("$([char]0xD83D)$([char]0xDD10)"); SecureBoot=("$([char]0xD83D)$([char]0xDEE1)$([char]0xFE0F)"); WindowsUpdate=("$([char]0xD83D)$([char]0xDD04)"); DotNet4=("$([char]0xD83E)$([char]0xDDE9)")
-    }
     $card = New-Object System.Windows.Forms.Panel
     $card.Size = New-Object System.Drawing.Size($Width,88)
     $card.Margin = New-Object System.Windows.Forms.Padding(7)
     $card.Tag = 'InfoCard'
+    $card.Name = $Name
     $card.BackColor = Get-ThemeColor 'Surface'
+    $icon = New-Object System.Windows.Forms.PictureBox
+    $icon.Name = 'CardIcon'
+    $icon.Location = New-Object System.Drawing.Point(14,12)
+    $icon.Size = New-Object System.Drawing.Size(18,18)
+    $icon.SizeMode = 'Zoom'
+    $icon.BackColor = [System.Drawing.Color]::Transparent
+    $icon.Image = New-OnexIconBitmap -Name (Get-InfoCardIconName $Name) -Size 16 -Color (Get-ThemeColor 'Accent')
+    $card.Controls.Add($icon)
     $nameLabel = New-Object System.Windows.Forms.Label
-    $icon = if ($icons.ContainsKey($Name)) { $icons[$Name] + '  ' } else { '' }
-    $nameLabel.Text = $icon + $Name.ToUpper()
+    $nameLabel.Text = $Name.ToUpperInvariant()
     $nameLabel.Name = 'CardTitle'
-    $nameLabel.Location = New-Object System.Drawing.Point(15,12)
-    $nameLabel.Size = New-Object System.Drawing.Size(($Width - 28),20)
+    $nameLabel.Location = New-Object System.Drawing.Point(38,12)
+    $nameLabel.Size = New-Object System.Drawing.Size(($Width - 50),20)
     $nameLabel.ForeColor = Get-ThemeColor 'Accent'
     $nameLabel.Font = New-Object System.Drawing.Font('Segoe UI',8,[System.Drawing.FontStyle]::Bold)
     $valueLabel = New-Object System.Windows.Forms.Label
@@ -2941,7 +3214,7 @@ function Show-Page {
     Start-PageAnimation
     Set-NavigationLayout
     Apply-UiTheme
-    if ($null -ne $script:Status) {     $script:Status.Text = "$([char]0x2728) OnexTool pr$([char]0x00EA)t  $([char]0x2022)  $(Get-PageDisplayName $Page)" }
+    if ($null -ne $script:Status) { $script:Status.Text = "OnexTool pr$([char]0x00EA)t - $(Get-PageDisplayName $Page)" }
 }
 
 # ---------------------------------------------------------------------------
@@ -2968,22 +3241,25 @@ $side.BackColor = [System.Drawing.Color]::FromArgb(10,14,21)
 $script:SidePanel = $side
 $script:Form.Controls.Add($side)
 
-$brandMark = New-Object System.Windows.Forms.Panel
-$brandMark.Location = New-Object System.Drawing.Point(18,23)
-$brandMark.Size = New-Object System.Drawing.Size(5,48)
-$brandMark.BackColor = [System.Drawing.Color]::FromArgb(48,145,255)
+$brandMark = New-Object System.Windows.Forms.PictureBox
+$brandMark.Name = 'OnexLogo'
+$brandMark.Location = New-Object System.Drawing.Point(18,28)
+$brandMark.Size = New-Object System.Drawing.Size(36,36)
+$brandMark.SizeMode = 'Zoom'
+$brandMark.BackColor = [System.Drawing.Color]::Transparent
+$brandMark.Image = New-OnexIconBitmap -Name 'Brand' -Size 34 -Color (Get-ThemeColor 'Accent')
 $script:BrandMark = $brandMark
 $side.Controls.Add($brandMark)
 $brand = New-Object System.Windows.Forms.Label
 $brand.Name = 'BrandTitle'
 $brand.Text = "ONEXTOOL`r`nWINDOWS UTILITY TOOLKIT`r`nOne Tool. One Windows. Better Performance."
-$brand.Location = New-Object System.Drawing.Point(34,22)
-$brand.Size = New-Object System.Drawing.Size(175,52)
+$brand.Location = New-Object System.Drawing.Point(62,22)
+$brand.Size = New-Object System.Drawing.Size(148,52)
 $brand.ForeColor = [System.Drawing.Color]::White
 $brand.Font = New-Object System.Drawing.Font('Segoe UI',11,[System.Drawing.FontStyle]::Bold)
 $side.Controls.Add($brand)
 $versionLabel = New-Object System.Windows.Forms.Label
-$versionLabel.Text = ("VERSION 2.0.2  $([char]0x2022)  WINDOWS 10 / 11")
+$versionLabel.Text = 'VERSION 2.0.3 | WINDOWS 10 / 11'
 $versionLabel.Location = New-Object System.Drawing.Point(20,82)
 $versionLabel.Size = New-Object System.Drawing.Size(190,20)
 $versionLabel.ForeColor = [System.Drawing.Color]::FromArgb(100,135,175)
@@ -2995,8 +3271,12 @@ $script:NavButtons = @()
 $side.Add_Resize({ Set-NavigationLayout })
 for ($i = 0; $i -lt $pages.Count; $i++) {
     $b = New-Object System.Windows.Forms.Button
-    $b.Text = '   ' + (Get-PageDisplayName $pages[$i])
+    $b.Text = Get-PageDisplayName $pages[$i]
     $b.Tag = $pages[$i]
+    $b.Image = New-OnexIconBitmap -Name (Get-PageIconName $pages[$i]) -Size 18 -Color (Get-ThemeColor 'Accent')
+    $b.ImageAlign = 'MiddleLeft'
+    $b.TextImageRelation = 'ImageBeforeText'
+    $b.Padding = New-Object System.Windows.Forms.Padding(12,0,6,0)
     $b.Location = New-Object System.Drawing.Point(12,126)
     $b.Size = New-Object System.Drawing.Size(200,36)
     $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0
@@ -3069,7 +3349,7 @@ $script:Footer = $footer
 $main.Controls.Add($footer)
 $script:Status = New-Object System.Windows.Forms.Label
 $script:Status.Name = 'StatusLabel'
-$script:Status.Text = ("$([char]0xD83D)$([char]0xDE80) Initialisation...")
+$script:Status.Text = 'Initialisation...'
 $script:Status.Location = New-Object System.Drawing.Point(20,12)
 $script:Status.Size = New-Object System.Drawing.Size(650,20)
 $script:Status.ForeColor = [System.Drawing.Color]::FromArgb(160,177,199)
@@ -3162,18 +3442,36 @@ if ($env:ONEXTOOL_SELFTEST -eq '1') {
             }
         }
         if ($dispatcherCount -ne $actionDispatchers.Count) { throw 'Un ou plusieurs dispatchers d''actions sont absents.' }
+        if ($script:NavButtons.Count -ne $pages.Count) { throw 'Les icones de navigation sont incompletes.' }
+        foreach ($button in $script:NavButtons) {
+            if (-not (Test-OnexIconBitmap -Bitmap $button.Image)) { throw "Icone manquante pour la page $($button.Tag)." }
+        }
         $savedLanguage = $script:Settings.Language
         try {
             $script:Settings.Language = 'fr'
             $networkLabel = Get-PageDisplayName 'Network'
-            if (-not $networkLabel.Contains([char]::ConvertFromUtf32(0x1F310)) -or -not $networkLabel.Contains([string][char]0x00E9)) {
-                throw 'Le libelle francais ne conserve pas ses emojis et accents.'
+            if (-not $networkLabel.Contains([string][char]0x00E9) -or $networkLabel -match '[\uD800-\uDBFF]') {
+                throw 'Le nom localise du reseau est invalide.'
             }
         } finally { $script:Settings.Language = $savedLanguage }
         foreach ($pageName in $pages) {
             Show-Page -Page $pageName
             & $resizePage
             [System.Windows.Forms.Application]::DoEvents()
+            $sectionIcon = @($script:PageBody.Controls | Where-Object { $_.Name -eq 'SectionIcon' })
+            if ($sectionIcon.Count -ne 1 -or -not (Test-OnexIconBitmap -Bitmap $sectionIcon[0].Image)) {
+                throw "Pictogramme vectoriel absent sur la page $pageName."
+            }
+            if ($pageName -eq 'Dashboard') {
+                $cards = @($script:ActionPanel.Controls | Where-Object { $_.Tag -eq 'InfoCard' })
+                if ($cards.Count -eq 0) { throw 'Aucune carte systeme disponible pour verifier les pictogrammes.' }
+                foreach ($card in $cards) {
+                    $cardIcon = $card.Controls['CardIcon']
+                    if ($null -eq $cardIcon -or -not (Test-OnexIconBitmap -Bitmap $cardIcon.Image)) {
+                        throw 'Une carte systeme ne contient pas de pictogramme.'
+                    }
+                }
+            }
             $visibleActions = @($script:ActionPanel.Controls | Where-Object { $_ -is [System.Windows.Forms.Button] } | ForEach-Object { [string]$_.Tag } | Sort-Object -Unique)
             if ($pageName -in @('Tweaks','Cleaner','Gaming','Network','System','Tools','Settings') -and $visibleActions.Count -lt 20) {
                 throw "La page $pageName ne contient que $($visibleActions.Count) actions distinctes."

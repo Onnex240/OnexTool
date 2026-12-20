@@ -4,7 +4,7 @@
 
 One Tool. One Windows. Better Performance.
 
-OnexTool 2.0.2 est un utilitaire PowerShell en un seul fichier, pour Windows 10 et 11. Il utilise Windows PowerShell 5.1 et les composants intégrés à Windows. WinGet est nécessaire uniquement pour les opérations de gestion de paquets.
+OnexTool 2.0.3 est un utilitaire PowerShell en un seul fichier, pour Windows 10 et 11. Il utilise Windows PowerShell 5.1 et les composants intégrés à Windows. WinGet est nécessaire uniquement pour les opérations de gestion de paquets.
 
 ## Lancement
 
@@ -18,7 +18,7 @@ Cette commande récupère directement la version actuellement publiée dans `mai
 
 ## Fonctionnalités
 
-- Interface sombre ou claire responsive, accents personnalisables, titres et navigation rehaussés d’emojis discrets, cartes d’information illustrées, choix centrés, mode compact, états d’opération lisibles et langues française/anglaise.
+- Interface sombre ou claire responsive, accents personnalisables, logo et pictogrammes vectoriels dessinés localement (sans police emoji ni image externe), cartes d’information illustrées, choix centrés, mode compact, états d’opération lisibles et langues française/anglaise.
 - Tableau de bord : version et build Windows, CPU, mémoire, GPU, disque système, BIOS, TPM, Secure Boot et état du service Windows Update.
 - Tweaks : Game Mode, effets visuels, plans d’alimentation, démarrage, applications en arrière-plan, Explorer, suggestions, priorités temporaires, processus, diagnostics CPU/RAM/GPU, profils et restauration des valeurs de registre sauvegardées. Les actions avancées demandent confirmation.
 - Cleaner : estimation avant nettoyage, fichiers temporaires, miniatures, caches navigateurs et shaders, journaux/crash dumps utilisateur, Prefetch avec sauvegarde, Corbeille, téléchargements vers la Corbeille, recherche de gros fichiers, historique et tâche planifiée limitée aux fichiers TEMP utilisateur.

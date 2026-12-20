@@ -4,7 +4,7 @@
 
 One Tool. One Windows. Better Performance.
 
-OnexTool 2.0.1 est un utilitaire PowerShell en un seul fichier, pour Windows 10 et 11. Il utilise Windows PowerShell 5.1 et les composants intégrés à Windows. WinGet est nécessaire uniquement pour les opérations de gestion de paquets.
+OnexTool 2.0.2 est un utilitaire PowerShell en un seul fichier, pour Windows 10 et 11. Il utilise Windows PowerShell 5.1 et les composants intégrés à Windows. WinGet est nécessaire uniquement pour les opérations de gestion de paquets.
 
 ## Lancement
 

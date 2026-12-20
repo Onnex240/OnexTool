@@ -2,7 +2,7 @@
 # Compatible Windows 10/11 - Windows PowerShell 5.1 uniquement
 <#
 ONEXTOOL - Windows Utility Toolkit
-Version 4.0 PRO | Windows 10 / Windows 11 | Windows PowerShell 5.1
+Version 4.1 PRO | Windows 10 / Windows 11 | Windows PowerShell 5.1
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -13,7 +13,7 @@ if ($env:OS -ne 'Windows_NT' -or $PSVersionTable.PSEdition -ne 'Desktop' -or $PS
 
 $script:ScriptPath = $PSCommandPath
 $script:AppName = 'ONEXTOOL'
-$script:Version = '4.0 PRO'
+$script:Version = '4.1 PRO'
 $script:DataRoot = Join-Path $env:ProgramData 'OnexTool'
 $script:LogPath = Join-Path $script:DataRoot 'Logs\OnexTool.log'
 $script:Busy = $false
@@ -374,7 +374,10 @@ function New-ToolButton {
     $b.Cursor = [System.Windows.Forms.Cursors]::Hand
     $b.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::FromArgb(39,59,84)
     $b.FlatAppearance.MouseDownBackColor = [System.Drawing.Color]::FromArgb(25,92,160)
-    $b.Add_Click({ Invoke-ToolAction -Action ([string]$this.Tag) }.GetNewClosure())
+    $b.Add_Click([System.EventHandler]{
+        param($sender, $eventArgs)
+        Invoke-ToolAction -Action ([string]$sender.Tag)
+    })
     return $b
 }
 
@@ -567,7 +570,7 @@ $brand.ForeColor = [System.Drawing.Color]::White
 $brand.Font = New-Object System.Drawing.Font('Segoe UI',11,[System.Drawing.FontStyle]::Bold)
 $side.Controls.Add($brand)
 $versionLabel = New-Object System.Windows.Forms.Label
-$versionLabel.Text = 'VERSION 4.0  •  POWER USER'
+$versionLabel.Text = 'VERSION 4.1  •  POWER USER'
 $versionLabel.Location = New-Object System.Drawing.Point(20,82)
 $versionLabel.Size = New-Object System.Drawing.Size(190,20)
 $versionLabel.ForeColor = [System.Drawing.Color]::FromArgb(100,135,175)
@@ -588,7 +591,10 @@ for ($i = 0; $i -lt $pages.Count; $i++) {
     $b.Font = New-Object System.Drawing.Font('Segoe UI',9,[System.Drawing.FontStyle]::Bold)
     $b.TextAlign = 'MiddleLeft'; $b.Cursor = [System.Windows.Forms.Cursors]::Hand
     $b.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::FromArgb(34,48,68)
-    $b.Add_Click({ Show-Page ([string]$this.Tag) }.GetNewClosure())
+    $b.Add_Click([System.EventHandler]{
+        param($sender, $eventArgs)
+        Show-Page -Page ([string]$sender.Tag)
+    })
     $side.Controls.Add($b); $script:NavButtons += $b
 }
 
@@ -682,15 +688,23 @@ $script:Form.Add_Shown({
     $script:Form.Opacity = 0.0
     $fade = New-Object System.Windows.Forms.Timer
     $fade.Interval = 18
-    $fade.Add_Tick({
-        if ($script:Form.Opacity -ge 0.96) {
-            $script:Form.Opacity = 1.0
-            $fade.Stop()
-            $fade.Dispose()
-        } else {
-            $script:Form.Opacity = [Math]::Min(1.0, ($script:Form.Opacity + 0.08))
+    $fade.Tag = $script:Form
+    $fade.Add_Tick([System.EventHandler]{
+        param($sender, $eventArgs)
+        $targetForm = $sender.Tag
+        if ($null -eq $targetForm -or $targetForm.IsDisposed) {
+            $sender.Stop()
+            $sender.Dispose()
+            return
         }
-    }.GetNewClosure())
+        if ($targetForm.Opacity -ge 0.96) {
+            $targetForm.Opacity = 1.0
+            $sender.Stop()
+            $sender.Dispose()
+        } else {
+            $targetForm.Opacity = [Math]::Min(1.0, ($targetForm.Opacity + 0.08))
+        }
+    })
     $fade.Start()
 })
 $script:Form.Add_Resize({ & $resizePage })

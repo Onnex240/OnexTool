@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 # Compatible Windows 10/11 - Windows PowerShell 5.1 uniquement
 <#
 ONEXTOOL - Windows Utility Toolkit
@@ -202,20 +202,20 @@ function Invoke-Logged {
     if ($script:Busy) { return }
     $script:Busy = $true
     if ($null -ne $script:Progress) { $script:Progress.Style = 'Marquee' }
-    if ($null -ne $script:Status) { $script:Status.Text = "Execution : $Name" }
+    if ($null -ne $script:Status) { $script:Status.Text = "⏳ En cours : $Name" }
     Write-Log "Debut : $Name"
     try {
         & $Action
         Write-Log "Termine : $Name" 'SUCCESS'
         if ($NeedsRestart) {
             Write-Log 'Un redemarrage peut etre necessaire.' 'WARN'
-            if ($null -ne $script:Status) { $script:Status.Text = 'Termine - redemarrage recommande' }
+            if ($null -ne $script:Status) { $script:Status.Text = '🔄 Terminé — redémarrage recommandé' }
         } elseif ($null -ne $script:Status) {
-            $script:Status.Text = 'Operation terminee'
+            $script:Status.Text = '✅ Opération terminée'
         }
     } catch {
         Write-Log ("Echec : {0} - {1}" -f $Name, $_.Exception.Message) 'ERROR'
-        if ($null -ne $script:Status) { $script:Status.Text = 'Erreur - voir le journal' }
+        if ($null -ne $script:Status) { $script:Status.Text = '⚠️ Erreur — consultez le journal' }
         [System.Windows.Forms.MessageBox]::Show(
             $_.Exception.Message, 'OnexTool - Erreur',
             [System.Windows.Forms.MessageBoxButtons]::OK,
@@ -1486,16 +1486,16 @@ function Get-PageDisplayName {
     param([string]$Page)
     if ($script:Settings.Language -eq 'en') {
         $english = @{
-            Dashboard='Dashboard'; Tweaks='Tweaks'; Repair='Repair'; Gaming='Gaming'
-            Install='Install'; Config='Windows Features'; Updates='Updates'; Tools='Tools'
-            Logs='Activity Log'; Cleaner='Cleaner'; Network='Network'; System='System'; Settings='Settings'
+            Dashboard='🏠 Dashboard'; Tweaks='⚙️ Tweaks'; Repair='🛠️ Repair'; Gaming='🎮 Gaming'
+            Install='📦 Install'; Config='🧩 Windows Features'; Updates='🔄 Updates'; Tools='🧰 Tools'
+            Logs='📋 Activity Log'; Cleaner='🧹 Cleaner'; Network='🌐 Network'; System='💻 System'; Settings='✨ Settings'
         }
         if ($english.ContainsKey($Page)) { return $english[$Page] }
     } else {
         $french = @{
-            Dashboard='Accueil'; Tweaks='Optimisations'; Repair='Reparation'; Gaming='Jeux'
-            Install='Installation'; Config='Configuration'; Updates='Mises a jour'; Tools='Outils'
-            Logs='Journal'; Cleaner='Nettoyage'; Network='Reseau'; System='Systeme'; Settings='Parametres'
+            Dashboard='🏠 Accueil'; Tweaks='⚙️ Optimisations'; Repair='🛠️ Réparation'; Gaming='🎮 Jeux'
+            Install='📦 Installation'; Config='🧩 Configuration'; Updates='🔄 Mises à jour'; Tools='🧰 Outils'
+            Logs='📋 Journal'; Cleaner='🧹 Nettoyage'; Network='🌐 Réseau'; System='💻 Système'; Settings='✨ Réglages'
         }
         if ($french.ContainsKey($Page)) { return $french[$Page] }
     }
@@ -2519,20 +2519,42 @@ function New-SectionTitle {
     if ($script:Settings.Language -eq 'en') {
         switch ($script:CurrentPage) {
             'Dashboard' { $Text='Welcome to ONEXTOOL'; $Sub='WINDOWS UTILITY TOOLKIT • One Tool. One Windows. Better Performance.' }
-            'Tweaks' { $Text='Windows Tweaks'; $Sub='Essential actions first; advanced changes require confirmation and save affected registry values.' }
-            'Repair' { $Text='Windows Repair'; $Sub='Built-in Microsoft tools to inspect and repair Windows.' }
-            'Gaming' { $Text='Gaming & Anti-cheat'; $Sub='Diagnostics and maintenance without disabling security protections.' }
-            'Cleaner' { $Text='Cleanup & Storage'; $Sub='Review estimates first; sensitive deletions require confirmation.' }
-            'Network' { $Text='Network Diagnostics'; $Sub='Local measurements; DNS, TCP and profile changes are backed up and confirmed.' }
-            'System' { $Text='System Overview & Integrity'; $Sub='Hardware information depends on data exposed by Windows drivers and sensors.' }
-            'Install' { $Text='Application Installer'; $Sub='WinGet is required for packages; results are verified after installation.' }
-            'Config' { $Text='Windows Features'; $Sub='Enabled through DISM or Windows cmdlets; availability depends on edition.' }
-            'Updates' { $Text='Updates'; $Sub='Windows Update opens Settings; security updates are never disabled.' }
-            'Tools' { $Text='Windows Tools'; $Sub='Shortcuts to built-in management and diagnostic consoles.' }
-            'Settings' { $Text='OnexTool Preferences'; $Sub='Local customization, JSON backups and profiles; Windows security settings remain unchanged.' }
-            'Logs' { $Text='Activity Log'; $Sub='History of operations performed by OnexTool.' }
+            'Tweaks' { $Text='Make Windows work your way'; $Sub='Choose a safe essential tweak or review advanced changes with backups.' }
+            'Repair' { $Text='Repair Windows with confidence'; $Sub='Use built-in Microsoft tools to inspect and restore system health.' }
+            'Gaming' { $Text='Ready for game time'; $Sub='Practical diagnostics and careful tuning, without disabling protections.' }
+            'Cleaner' { $Text='Make room for what matters'; $Sub='Review cleanup estimates first and confirm before deleting files.' }
+            'Network' { $Text='Get your connection back on track'; $Sub='Run quick checks; backed-up settings make supported changes reversible.' }
+            'System' { $Text='Your PC, at a glance'; $Sub='Hardware, integrity, drivers and reports from data Windows can provide.' }
+            'Install' { $Text='Get your apps set up'; $Sub='Browse the WinGet catalog and verify installation results.' }
+            'Config' { $Text='Set up Windows features'; $Sub='Availability depends on your Windows edition and may require a restart.' }
+            'Updates' { $Text='Stay up to date'; $Sub='Open Windows Update; OnexTool never disables security updates.' }
+            'Tools' { $Text='Handy Windows tools'; $Sub='Quick access to built-in utilities and diagnostics.' }
+            'Settings' { $Text='Make OnexTool yours'; $Sub='Personalize the look, language, profiles and local backups.' }
+            'Logs' { $Text='Your activity, clearly logged'; $Sub='Review operations, results and errors in one place.' }
+        }
+    } else {
+        switch ($script:CurrentPage) {
+            'Dashboard' { $Text='Bienvenue dans ONEXTOOL'; $Sub='WINDOWS UTILITY TOOLKIT • One Tool. One Windows. Better Performance.' }
+            'Tweaks' { $Text='Optimisez Windows à votre façon'; $Sub='Actions essentielles et avancées, avec confirmations et sauvegardes.' }
+            'Repair' { $Text='Réparez Windows en confiance'; $Sub='Outils Microsoft intégrés pour analyser et restaurer le système.' }
+            'Gaming' { $Text='Prêt pour vos jeux'; $Sub='Diagnostics et réglages prudents, sans désactiver les protections.' }
+            'Cleaner' { $Text='Gagnez de la place, sans mauvaise surprise'; $Sub='Commencez par analyser, puis confirmez toute suppression.' }
+            'Network' { $Text='Diagnostiquez votre réseau'; $Sub='Tests rapides et réglages sauvegardés avant application.' }
+            'System' { $Text='Votre système, en un regard'; $Sub='Matériel, intégrité, pilotes et rapports, selon les données disponibles.' }
+            'Install' { $Text='Installez vos applications'; $Sub='Catalogue WinGet : chaque installation est vérifiée.' }
+            'Config' { $Text='Configurez Windows'; $Sub='Fonctionnalités facultatives selon votre édition de Windows.' }
+            'Updates' { $Text='Gardez Windows à jour'; $Sub='Ouvrez Windows Update; la sécurité Windows reste activée.' }
+            'Tools' { $Text='Vos outils Windows'; $Sub='Accès direct aux utilitaires intégrés et aux diagnostics.' }
+            'Settings' { $Text='Personnalisez OnexTool'; $Sub='Thème, langue, profils et sauvegardes : vos préférences restent locales.' }
+            'Logs' { $Text='Historique des opérations'; $Sub='Retrouvez les actions, résultats et erreurs dans le journal.' }
         }
     }
+    $pageIcons = @{
+        Dashboard='🏠'; Tweaks='⚙️'; Repair='🛠️'; Gaming='🎮'; Cleaner='🧹'
+        Network='🌐'; System='💻'; Install='📦'; Config='🧩'; Updates='🔄'
+        Tools='🧰'; Settings='✨'; Logs='📋'
+    }
+    if ($pageIcons.ContainsKey($script:CurrentPage)) { $Text = $pageIcons[$script:CurrentPage] + '  ' + $Text }
     $t = New-Object System.Windows.Forms.Label
     $t.Text = $Text
     $t.Name = 'SectionTitle'
@@ -2555,13 +2577,18 @@ function New-SectionTitle {
 
 function New-InfoCard {
     param([string]$Name,[string]$Value,[int]$Width = 270)
+    $icons = @{
+        Windows='🪟'; Version='🏷️'; Build='🔢'; CPU='🧠'; RAM='💾'; GPU='🎮'
+        Disque='💽'; BIOS='⚙️'; TPM='🔐'; SecureBoot='🛡️'; WindowsUpdate='🔄'; DotNet4='🧩'
+    }
     $card = New-Object System.Windows.Forms.Panel
     $card.Size = New-Object System.Drawing.Size($Width,88)
     $card.Margin = New-Object System.Windows.Forms.Padding(7)
     $card.Tag = 'InfoCard'
     $card.BackColor = Get-ThemeColor 'Surface'
     $nameLabel = New-Object System.Windows.Forms.Label
-    $nameLabel.Text = $Name.ToUpper()
+    $icon = if ($icons.ContainsKey($Name)) { $icons[$Name] + '  ' } else { '' }
+    $nameLabel.Text = $icon + $Name.ToUpper()
     $nameLabel.Name = 'CardTitle'
     $nameLabel.Location = New-Object System.Drawing.Point(15,12)
     $nameLabel.Size = New-Object System.Drawing.Size(($Width - 28),20)
@@ -2914,7 +2941,7 @@ function Show-Page {
     Start-PageAnimation
     Set-NavigationLayout
     Apply-UiTheme
-    if ($null -ne $script:Status) { $script:Status.Text = "OnexTool prêt  •  $(Get-PageDisplayName $Page)" }
+    if ($null -ne $script:Status) {     $script:Status.Text = "✨ OnexTool prêt  •  $(Get-PageDisplayName $Page)" }
 }
 
 # ---------------------------------------------------------------------------
@@ -2987,7 +3014,7 @@ for ($i = 0; $i -lt $pages.Count; $i++) {
 
 $sideFoot = New-Object System.Windows.Forms.Label
 $sideFoot.Name = 'SideFooter'
-$sideFoot.Text = "ONEXREPROG`r`nSYSTEM CONTROL CENTER"
+$sideFoot.Text = "ONEXTOOL`r`nSYSTEM CONTROL CENTER"
 $script:SideFoot = $sideFoot
 $sideFoot.Location = New-Object System.Drawing.Point(20,($script:Form.ClientSize.Height - 78))
 $sideFoot.Size = New-Object System.Drawing.Size(190,42)
@@ -3042,7 +3069,7 @@ $script:Footer = $footer
 $main.Controls.Add($footer)
 $script:Status = New-Object System.Windows.Forms.Label
 $script:Status.Name = 'StatusLabel'
-$script:Status.Text = 'Initialisation...'
+$script:Status.Text = '🚀 Initialisation...'
 $script:Status.Location = New-Object System.Drawing.Point(20,12)
 $script:Status.Size = New-Object System.Drawing.Size(650,20)
 $script:Status.ForeColor = [System.Drawing.Color]::FromArgb(160,177,199)

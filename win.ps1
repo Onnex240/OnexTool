@@ -29,6 +29,8 @@ $script:Status = $null
 $script:Progress = $null
 $script:Content = $null
 $script:ActionPanel = $null
+$script:PageAnimationTimer = $null
+$script:PageAnimationEntries = @()
 $script:NavButtons = @()
 
 # WinForms doit etre charge avant toute creation de controle.
@@ -822,18 +824,18 @@ function New-ToolButton {
     $b.Text = $Text
     $b.Tag = $Action
     $b.Size = New-Object System.Drawing.Size($W,54)
-    $b.Margin = New-Object System.Windows.Forms.Padding(7)
+    $b.Margin = New-Object System.Windows.Forms.Padding(10)
     $b.FlatStyle = 'Flat'
     $b.FlatAppearance.BorderSize = 1
-    $b.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(48,65,88)
-    $b.BackColor = [System.Drawing.Color]::FromArgb(28,37,51)
+    $b.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(45,61,83)
+    $b.BackColor = [System.Drawing.Color]::FromArgb(25,34,48)
     $b.ForeColor = [System.Drawing.Color]::FromArgb(235,241,250)
     $b.Font = New-Object System.Drawing.Font('Segoe UI',9,[System.Drawing.FontStyle]::Bold)
-    $b.TextAlign = 'MiddleLeft'
-    $b.Padding = New-Object System.Windows.Forms.Padding(14,0,8,0)
+    $b.TextAlign = 'MiddleCenter'
+    $b.Padding = New-Object System.Windows.Forms.Padding(8,0,8,0)
     $b.Cursor = [System.Windows.Forms.Cursors]::Hand
-    $b.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::FromArgb(39,59,84)
-    $b.FlatAppearance.MouseDownBackColor = [System.Drawing.Color]::FromArgb(25,92,160)
+    $b.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::FromArgb(37,66,96)
+    $b.FlatAppearance.MouseDownBackColor = [System.Drawing.Color]::FromArgb(25,94,163)
     $b.Add_Click([System.EventHandler]{
         param($sender, $eventArgs)
         Invoke-ToolAction -Action ([string]$sender.Tag)
@@ -892,21 +894,118 @@ function New-InfoCard {
     return $card
 }
 
+function Arrange-ActionPanel {
+    $panel = $script:ActionPanel
+    if ($null -eq $panel -or $panel.IsDisposed) { return }
+
+    $availableWidth = [Math]::Max(1, ($panel.ClientSize.Width - 12))
+    $rows = @()
+    $row = New-Object System.Collections.ArrayList
+    $rowWidth = 0
+
+    foreach ($control in $panel.Controls) {
+        $margin = $control.Margin
+        $outerWidth = $control.Width + $margin.Left + $margin.Right
+        if ($row.Count -gt 0 -and ($rowWidth + $outerWidth) -gt $availableWidth) {
+            $rows += ,@($row.ToArray())
+            $row.Clear()
+            $rowWidth = 0
+        }
+        [void]$row.Add($control)
+        $rowWidth += $outerWidth
+    }
+    if ($row.Count -gt 0) { $rows += ,@($row.ToArray()) }
+
+    $panel.SuspendLayout()
+    try {
+        $top = 12
+        foreach ($rowControls in $rows) {
+            $rowWidth = 0
+            $rowHeight = 0
+            foreach ($control in $rowControls) {
+                $margin = $control.Margin
+                $rowWidth += $control.Width + $margin.Left + $margin.Right
+                $rowHeight = [Math]::Max($rowHeight, ($control.Height + $margin.Top + $margin.Bottom))
+            }
+
+            $left = [Math]::Max(0, [int](($availableWidth - $rowWidth) / 2))
+            foreach ($control in $rowControls) {
+                $margin = $control.Margin
+                $control.Location = New-Object System.Drawing.Point(($left + $margin.Left), ($top + $margin.Top))
+                $left += $control.Width + $margin.Left + $margin.Right
+            }
+            $top += $rowHeight + 10
+        }
+        $panel.AutoScrollMinSize = New-Object System.Drawing.Size(0, ($top + 8))
+    } finally {
+        $panel.ResumeLayout($true)
+    }
+}
+
+function Start-PageAnimation {
+    param([switch]$Force)
+    if (($env:ONEXTOOL_SELFTEST -eq '1' -and -not $Force) -or $null -eq $script:ActionPanel) { return }
+    if ($null -ne $script:PageAnimationTimer) {
+        $script:PageAnimationTimer.Stop()
+        $script:PageAnimationTimer.Dispose()
+        $script:PageAnimationTimer = $null
+        $script:PageAnimationEntries = @()
+    }
+
+    $entries = New-Object System.Collections.ArrayList
+    foreach ($control in $script:ActionPanel.Controls) {
+        $targetTop = $control.Top
+        $control.Top = $targetTop + 12
+        [void]$entries.Add(@{ Control = $control; TargetTop = $targetTop })
+    }
+    if ($entries.Count -eq 0) { return }
+
+    $script:PageAnimationEntries = $entries.ToArray()
+    $timer = New-Object System.Windows.Forms.Timer
+    $timer.Interval = 15
+    $timer.Add_Tick([System.EventHandler]{
+        param($sender, $eventArgs)
+        $finished = $true
+        foreach ($entry in $script:PageAnimationEntries) {
+            $control = $entry.Control
+            if ($control.IsDisposed) { continue }
+            $distance = $control.Top - $entry.TargetTop
+            if ($distance -gt 0) {
+                $step = [Math]::Max(1, [int][Math]::Ceiling($distance * 0.45))
+                $control.Top = [Math]::Max($entry.TargetTop, ($control.Top - $step))
+            }
+            if ($control.Top -gt $entry.TargetTop) { $finished = $false }
+        }
+        if ($finished) {
+            $sender.Stop()
+            $sender.Dispose()
+            $script:PageAnimationTimer = $null
+            $script:PageAnimationEntries = @()
+        }
+    })
+    $script:PageAnimationTimer = $timer
+    $timer.Start()
+}
+
 function Show-Page {
     param([string]$Page)
     $script:CurrentPage = $Page
+    if ($null -ne $script:PageAnimationTimer) {
+        $script:PageAnimationTimer.Stop()
+        $script:PageAnimationTimer.Dispose()
+        $script:PageAnimationTimer = $null
+        $script:PageAnimationEntries = @()
+    }
     $script:PageBody.SuspendLayout()
+    foreach ($control in @($script:PageBody.Controls)) { $control.Dispose() }
     $script:PageBody.Controls.Clear()
     $script:LogBox = $null
-    $script:ActionPanel = New-Object System.Windows.Forms.FlowLayoutPanel
+    $script:ActionPanel = New-Object System.Windows.Forms.Panel
     $script:ActionPanel.Location = New-Object System.Drawing.Point(0,92)
     $script:ActionPanel.Size = New-Object System.Drawing.Size(900,520)
-    $script:ActionPanel.Anchor = 'Top,Left,Right'
-    $script:ActionPanel.AutoSize = $false
     $script:ActionPanel.AutoScroll = $true
-    $script:ActionPanel.WrapContents = $true
-    $script:ActionPanel.FlowDirection = 'LeftToRight'
     $script:ActionPanel.BackColor = [System.Drawing.Color]::Transparent
+    $script:ActionPanel.Add_Resize({ Arrange-ActionPanel })
     $script:PageBody.Controls.Add($script:ActionPanel)
 
     switch ($Page) {
@@ -1020,7 +1119,9 @@ function Show-Page {
             if (Test-Path $script:LogPath) { $script:LogBox.Text = (Get-Content $script:LogPath -Tail 500 -ErrorAction SilentlyContinue) -join [Environment]::NewLine }
         }
     }
+    Arrange-ActionPanel
     $script:PageBody.ResumeLayout($true)
+    Start-PageAnimation
     foreach ($nav in $script:NavButtons) {
         if ($nav.Tag -eq $Page) { $nav.BackColor = [System.Drawing.Color]::FromArgb(25,91,157); $nav.ForeColor = [System.Drawing.Color]::White }
         else { $nav.BackColor = [System.Drawing.Color]::FromArgb(24,31,43); $nav.ForeColor = [System.Drawing.Color]::FromArgb(180,194,214) }
@@ -1164,6 +1265,7 @@ $resizePage = {
     if ($null -ne $script:ActionPanel -and -not $script:ActionPanel.IsDisposed) {
         $script:ActionPanel.Width = [Math]::Max(640, ($target - 8))
         $script:ActionPanel.Height = [Math]::Max(430, ($script:PageBody.ClientSize.Height - 100))
+        Arrange-ActionPanel
     }
     if ($null -ne $script:LogBox -and -not $script:LogBox.IsDisposed) {
         $script:LogBox.Width = [Math]::Max(620, ($target - 8))
@@ -1215,6 +1317,35 @@ if ($env:ONEXTOOL_SELFTEST -eq '1') {
             Show-Page -Page $pageName
             & $resizePage
             [System.Windows.Forms.Application]::DoEvents()
+            $originalWidth = $script:ActionPanel.Width
+            foreach ($testWidth in @(700,900,1100)) {
+                $script:ActionPanel.Width = $testWidth
+                Arrange-ActionPanel
+                $availableWidth = [Math]::Max(1, ($script:ActionPanel.ClientSize.Width - 12))
+                foreach ($rowGroup in @($script:ActionPanel.Controls | Group-Object { $_.Top })) {
+                    $rowWidth = 0
+                    $rowLeft = [int]::MaxValue
+                    foreach ($control in $rowGroup.Group) {
+                        $margin = $control.Margin
+                        $rowWidth += $control.Width + $margin.Left + $margin.Right
+                        $rowLeft = [Math]::Min($rowLeft, ($control.Left - $margin.Left))
+                    }
+                    $expectedLeft = [Math]::Max(0, [int](($availableWidth - $rowWidth) / 2))
+                    if ([Math]::Abs($rowLeft - $expectedLeft) -gt 1) {
+                        throw "Les choix de la page $pageName ne sont pas centres a $testWidth pixels."
+                    }
+                }
+            }
+            $script:ActionPanel.Width = $originalWidth
+            Arrange-ActionPanel
+            if ($pageName -eq 'Dashboard') {
+                Start-PageAnimation -Force
+                for ($tick = 0; $tick -lt 12 -and $null -ne $script:PageAnimationTimer; $tick++) {
+                    Start-Sleep -Milliseconds 16
+                    [System.Windows.Forms.Application]::DoEvents()
+                }
+                if ($null -ne $script:PageAnimationTimer) { throw "L'animation de transition ne s'est pas terminee." }
+            }
         }
         $script:Form.Opacity = 0.0
         $script:Form.Show()

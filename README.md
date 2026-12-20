@@ -18,6 +18,7 @@ Le script demande les droits administrateur par UAC. Il peut aussi être enregis
 
 ## Fonctionnalités
 
+- Interface sombre responsive, choix centrés et transitions discrètes à l’ouverture et au changement de page.
 - Tableau de bord : version et build Windows, CPU, mémoire, GPU, disque système, BIOS, TPM, Secure Boot et état du service Windows Update.
 - Tweaks : fichiers temporaires, Game Mode, effets visuels, plans d’alimentation et paramètres de démarrage; suppression sélective d’applications Appx pour le compte actuel; sauvegarde et restauration des valeurs de registre modifiées par OnexTool.
 - Réparation Windows : SFC, DISM, vérification du disque, réinitialisation du cache Windows Update, du Microsoft Store, DNS et Winsock, et erreurs système récentes.

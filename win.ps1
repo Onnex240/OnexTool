@@ -1,13 +1,13 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 # Compatible Windows 10/11 - Windows PowerShell 5.1 uniquement
 <#
 ONEXTOOL - Windows Utility Toolkit
-Version 2.0.1 | Windows 10 / Windows 11 | Windows PowerShell 5.1
+Version 2.0.2 | Windows 10 / Windows 11 | Windows PowerShell 5.1
 #>
 $ErrorActionPreference = 'Stop'
 
 if ($env:OS -ne 'Windows_NT' -or $PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion.Major -ne 5) {
-    Write-Host 'OnexTool nécessite Windows PowerShell 5.1 (powershell.exe), pas PowerShell 7 ni pwsh.' -ForegroundColor Red
+    Write-Host ("OnexTool n$([char]0x00E9)cessite Windows PowerShell 5.1 (powershell.exe), pas PowerShell 7 ni pwsh.") -ForegroundColor Red
     exit 1
 }
 
@@ -19,7 +19,7 @@ $script:ScriptSource = if ($PSCommandPath -and (Test-Path -LiteralPath $PSComman
 }
 $script:ElevatedTempPath = $null
 $script:AppName = 'ONEXTOOL'
-$script:Version = '2.0.1'
+$script:Version = '2.0.2'
 $script:DataRoot = Join-Path $env:LOCALAPPDATA 'OnexTool'
 $script:LogPath = Join-Path $script:DataRoot 'Logs\OnexTool.log'
 $script:RegistryBackupPath = Join-Path $script:DataRoot 'Backups\Registry'
@@ -202,20 +202,20 @@ function Invoke-Logged {
     if ($script:Busy) { return }
     $script:Busy = $true
     if ($null -ne $script:Progress) { $script:Progress.Style = 'Marquee' }
-    if ($null -ne $script:Status) { $script:Status.Text = "⏳ En cours : $Name" }
+    if ($null -ne $script:Status) { $script:Status.Text = "$([char]0x23F3) En cours : $Name" }
     Write-Log "Debut : $Name"
     try {
         & $Action
         Write-Log "Termine : $Name" 'SUCCESS'
         if ($NeedsRestart) {
             Write-Log 'Un redemarrage peut etre necessaire.' 'WARN'
-            if ($null -ne $script:Status) { $script:Status.Text = '🔄 Terminé — redémarrage recommandé' }
+            if ($null -ne $script:Status) { $script:Status.Text = ("$([char]0xD83D)$([char]0xDD04) Termin$([char]0x00E9) $([char]0x2014) red$([char]0x00E9)marrage recommand$([char]0x00E9)") }
         } elseif ($null -ne $script:Status) {
-            $script:Status.Text = '✅ Opération terminée'
+            $script:Status.Text = ("$([char]0x2705) Op$([char]0x00E9)ration termin$([char]0x00E9)e")
         }
     } catch {
         Write-Log ("Echec : {0} - {1}" -f $Name, $_.Exception.Message) 'ERROR'
-        if ($null -ne $script:Status) { $script:Status.Text = '⚠️ Erreur — consultez le journal' }
+        if ($null -ne $script:Status) { $script:Status.Text = ("$([char]0x26A0)$([char]0xFE0F) Erreur $([char]0x2014) consultez le journal") }
         [System.Windows.Forms.MessageBox]::Show(
             $_.Exception.Message, 'OnexTool - Erreur',
             [System.Windows.Forms.MessageBoxButtons]::OK,
@@ -1134,7 +1134,7 @@ function Invoke-NetworkAction {
             }
         }
         'net-renew' {
-            if (Confirm-Action 'Renouveler les baux IPv4 DHCP ? La connexion peut etre interrompue brièvement.') {
+            if (Confirm-Action ("Renouveler les baux IPv4 DHCP ? La connexion peut etre interrompue bri$([char]0x00E8)vement.")) {
                 Invoke-Logged 'Renouvellement DHCP' { Invoke-External 'ipconfig.exe' @('/renew') }
             }
         }
@@ -1486,16 +1486,16 @@ function Get-PageDisplayName {
     param([string]$Page)
     if ($script:Settings.Language -eq 'en') {
         $english = @{
-            Dashboard='🏠 Dashboard'; Tweaks='⚙️ Tweaks'; Repair='🛠️ Repair'; Gaming='🎮 Gaming'
-            Install='📦 Install'; Config='🧩 Windows Features'; Updates='🔄 Updates'; Tools='🧰 Tools'
-            Logs='📋 Activity Log'; Cleaner='🧹 Cleaner'; Network='🌐 Network'; System='💻 System'; Settings='✨ Settings'
+            Dashboard=("$([char]0xD83C)$([char]0xDFE0) Dashboard"); Tweaks=("$([char]0x2699)$([char]0xFE0F) Tweaks"); Repair=("$([char]0xD83D)$([char]0xDEE0)$([char]0xFE0F) Repair"); Gaming=("$([char]0xD83C)$([char]0xDFAE) Gaming")
+            Install=("$([char]0xD83D)$([char]0xDCE6) Install"); Config=("$([char]0xD83E)$([char]0xDDE9) Windows Features"); Updates=("$([char]0xD83D)$([char]0xDD04) Updates"); Tools=("$([char]0xD83E)$([char]0xDDF0) Tools")
+            Logs=("$([char]0xD83D)$([char]0xDCCB) Activity Log"); Cleaner=("$([char]0xD83E)$([char]0xDDF9) Cleaner"); Network=("$([char]0xD83C)$([char]0xDF10) Network"); System=("$([char]0xD83D)$([char]0xDCBB) System"); Settings=("$([char]0x2728) Settings")
         }
         if ($english.ContainsKey($Page)) { return $english[$Page] }
     } else {
         $french = @{
-            Dashboard='🏠 Accueil'; Tweaks='⚙️ Optimisations'; Repair='🛠️ Réparation'; Gaming='🎮 Jeux'
-            Install='📦 Installation'; Config='🧩 Configuration'; Updates='🔄 Mises à jour'; Tools='🧰 Outils'
-            Logs='📋 Journal'; Cleaner='🧹 Nettoyage'; Network='🌐 Réseau'; System='💻 Système'; Settings='✨ Réglages'
+            Dashboard=("$([char]0xD83C)$([char]0xDFE0) Accueil"); Tweaks=("$([char]0x2699)$([char]0xFE0F) Optimisations"); Repair=("$([char]0xD83D)$([char]0xDEE0)$([char]0xFE0F) R$([char]0x00E9)paration"); Gaming=("$([char]0xD83C)$([char]0xDFAE) Jeux")
+            Install=("$([char]0xD83D)$([char]0xDCE6) Installation"); Config=("$([char]0xD83E)$([char]0xDDE9) Configuration"); Updates=("$([char]0xD83D)$([char]0xDD04) Mises $([char]0x00E0) jour"); Tools=("$([char]0xD83E)$([char]0xDDF0) Outils")
+            Logs=("$([char]0xD83D)$([char]0xDCCB) Journal"); Cleaner=("$([char]0xD83E)$([char]0xDDF9) Nettoyage"); Network=("$([char]0xD83C)$([char]0xDF10) R$([char]0x00E9)seau"); System=("$([char]0xD83D)$([char]0xDCBB) Syst$([char]0x00E8)me"); Settings=("$([char]0x2728) R$([char]0x00E9)glages")
         }
         if ($french.ContainsKey($Page)) { return $french[$Page] }
     }
@@ -1804,7 +1804,7 @@ function Enable-OptionalFeature {
     New-RestorePoint
     Enable-WindowsOptionalFeature -Online -FeatureName $Name -All -NoRestart -ErrorAction Stop | Out-Null
     $state = (Get-WindowsOptionalFeature -Online -FeatureName $Name -ErrorAction Stop).State
-    if ($state -notin @('Enabled','EnablePending')) { throw "$DisplayName n’est pas confirmé actif : $state" }
+    if ($state -notin @('Enabled','EnablePending')) { throw "$DisplayName n$([char]0x2019)est pas confirm$([char]0x00E9) actif : $state" }
     Write-Log "$DisplayName : $state; redemarrage possiblement requis." 'WARN'
 }
 
@@ -1834,7 +1834,7 @@ function Get-RiotDiagnostic {
     catch { Write-Log "TPM indisponible : $($_.Exception.Message)" 'WARN' }
     try { Write-Log "Secure Boot : $(Confirm-SecureBootUEFI)" }
     catch { Write-Log 'Secure Boot indisponible ou demarrage Legacy.' 'WARN' }
-    $code = Show-TextPrompt 'Diagnostic Riot' 'Code VAN à consigner (facultatif, ex. VAN 9001) :' ''
+    $code = Show-TextPrompt 'Diagnostic Riot' ("Code VAN $([char]0x00E0) consigner (facultatif, ex. VAN 9001) :") ''
     if ($code) {
         Write-Log "Code VAN fourni : $code"
         switch -Regex ($code) {
@@ -1922,13 +1922,13 @@ function Invoke-ToolAction {
             $byName = @{}
             foreach ($package in $packages) { $byName[$package.Name] = $package }
             $selected = Show-SelectionDialog 'Applications preinstallees' 'Selectionnez les applications a retirer du compte actuel; la reininstallation peut necessiter Microsoft Store.' @($byName.Keys | Sort-Object)
-            if ($selected.Count -and (Confirm-AdvancedAction "retirer $($selected.Count) application(s) du compte actuel ? La reintegration n’est pas garantie par OnexTool.")) {
+            if ($selected.Count -and (Confirm-AdvancedAction "retirer $($selected.Count) application(s) du compte actuel ? La reintegration n$([char]0x2019)est pas garantie par OnexTool.")) {
                 Invoke-Logged 'Desinstallation Appx selectionnee' {
                     New-RestorePoint
                     foreach ($name in $selected) {
                         Remove-AppxPackage -Package $byName[$name].PackageFullName -ErrorAction Stop
                         if (Get-AppxPackage -Name $name -ErrorAction SilentlyContinue) {
-                            throw "La suppression de $name n’est pas confirmée."
+                            throw "La suppression de $name n$([char]0x2019)est pas confirm$([char]0x00E9)e."
                         }
                         Write-Log "Retire du compte actuel : $name" 'SUCCESS'
                     }
@@ -2038,7 +2038,7 @@ function Invoke-ToolAction {
                 $plans = & powercfg.exe /list 2>&1 | Out-String
                 if ($guid -notmatch '^[a-fA-F0-9-]{36}$' -or $plans -notmatch [regex]::Escape($guid)) {
                     $out = & powercfg.exe -duplicatescheme 'e9a42b02-d5df-448d-aa00-03f14749eb61' 2>&1
-                    if ($LASTEXITCODE -ne 0) { throw 'Windows n''a pas pu créer le plan Ultimate Performance.' }
+                    if ($LASTEXITCODE -ne 0) { throw ("Windows n'a pas pu cr$([char]0x00E9)er le plan Ultimate Performance.") }
                     $guid = ''
                     $outText = $out -join ' '
                     $match = [regex]::Match($outText,'[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}')
@@ -2050,7 +2050,7 @@ function Invoke-ToolAction {
             }
         }
         'power-balanced' {
-            if (Confirm-Action 'Revenir au plan d''alimentation Équilibré ?') {
+            if (Confirm-Action ("Revenir au plan d'alimentation $([char]0x00C9)quilibr$([char]0x00E9) ?")) {
                 Invoke-Logged 'Plan Equilibre' { New-RestorePoint; Invoke-External 'powercfg.exe' @('/setactive','SCHEME_BALANCED') }
             }
         }
@@ -2075,7 +2075,7 @@ function Invoke-ToolAction {
             }
         }
         'visual' {
-            if (Confirm-Action 'Privilégier les performances visuelles ?') {
+            if (Confirm-Action ("Privil$([char]0x00E9)gier les performances visuelles ?")) {
                 Invoke-Logged 'Effets visuels performance' {
                     New-RestorePoint
                     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects'
@@ -2245,7 +2245,7 @@ function Invoke-ToolAction {
                         New-RestorePoint
                         Add-WindowsCapability -Online -Name 'Media.MediaFeaturePack~~~~0.0.1.0' -ErrorAction Stop | Out-Null
                         $verified = Get-WindowsCapability -Online -Name 'Media.MediaFeaturePack~~~~0.0.1.0' -ErrorAction Stop
-                        if ($verified.State -notin @('Installed','InstallPending')) { throw "Windows ne confirme pas l’installation du Media Feature Pack : $($verified.State)" }
+                        if ($verified.State -notin @('Installed','InstallPending')) { throw "Windows ne confirme pas l$([char]0x2019)installation du Media Feature Pack : $($verified.State)" }
                         Write-Log "Media Feature Pack : $($verified.State); redemarrage eventuellement requis." 'SUCCESS'
                     }
                 } else { Write-Log 'Media Feature Pack concerne les editions Windows N.' }
@@ -2320,7 +2320,7 @@ function Invoke-ToolAction {
                 $result = Add-WindowsCapability -Online -Name 'OpenSSH.Server~~~~0.0.1.0' -ErrorAction Stop
                 $check = Get-WindowsCapability -Online -Name 'OpenSSH.Server~~~~0.0.1.0' -ErrorAction Stop
                 if ($check.State -notin @('Installed','InstallPending')) { throw "Installation OpenSSH non confirmee : $($check.State)" }
-                Write-Log "OpenSSH Server : $($check.State); le service n’a pas ete demarre."
+                Write-Log "OpenSSH Server : $($check.State); le service n$([char]0x2019)a pas ete demarre."
             }
         }
         'riot-guide' {
@@ -2399,7 +2399,7 @@ function Invoke-ToolAction {
                     Get-Service vgc -ErrorAction Stop | Out-Null
                     Set-Service vgc -StartupType Automatic -ErrorAction Stop
                     Start-Service vgc -ErrorAction Stop
-                    if ((Get-Service vgc -ErrorAction Stop).Status -ne 'Running') { throw 'Le service vgc ne confirme pas son démarrage.' }
+                    if ((Get-Service vgc -ErrorAction Stop).Status -ne 'Running') { throw ("Le service vgc ne confirme pas son d$([char]0x00E9)marrage.") }
                 }
             }
         }
@@ -2447,7 +2447,7 @@ function Invoke-ToolAction {
                     New-RestorePoint
                     Invoke-External 'wsl.exe' @('--install','--no-distribution')
                     $feature = Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux -ErrorAction Stop
-                    if ($feature.State -notin @('Enabled','EnablePending')) { throw "WSL n’est pas confirmé actif : $($feature.State)" }
+                    if ($feature.State -notin @('Enabled','EnablePending')) { throw "WSL n$([char]0x2019)est pas confirm$([char]0x00E9) actif : $($feature.State)" }
                     Write-Log "Fonctionnalite WSL : $($feature.State)" 'SUCCESS'
                 } -NeedsRestart
             }
@@ -2518,7 +2518,7 @@ function New-SectionTitle {
     param([string]$Text,[string]$Sub = '')
     if ($script:Settings.Language -eq 'en') {
         switch ($script:CurrentPage) {
-            'Dashboard' { $Text='Welcome to ONEXTOOL'; $Sub='WINDOWS UTILITY TOOLKIT • One Tool. One Windows. Better Performance.' }
+            'Dashboard' { $Text='Welcome to ONEXTOOL'; $Sub=("WINDOWS UTILITY TOOLKIT $([char]0x2022) One Tool. One Windows. Better Performance.") }
             'Tweaks' { $Text='Make Windows work your way'; $Sub='Choose a safe essential tweak or review advanced changes with backups.' }
             'Repair' { $Text='Repair Windows with confidence'; $Sub='Use built-in Microsoft tools to inspect and restore system health.' }
             'Gaming' { $Text='Ready for game time'; $Sub='Practical diagnostics and careful tuning, without disabling protections.' }
@@ -2534,25 +2534,25 @@ function New-SectionTitle {
         }
     } else {
         switch ($script:CurrentPage) {
-            'Dashboard' { $Text='Bienvenue dans ONEXTOOL'; $Sub='WINDOWS UTILITY TOOLKIT • One Tool. One Windows. Better Performance.' }
-            'Tweaks' { $Text='Optimisez Windows à votre façon'; $Sub='Actions essentielles et avancées, avec confirmations et sauvegardes.' }
-            'Repair' { $Text='Réparez Windows en confiance'; $Sub='Outils Microsoft intégrés pour analyser et restaurer le système.' }
-            'Gaming' { $Text='Prêt pour vos jeux'; $Sub='Diagnostics et réglages prudents, sans désactiver les protections.' }
+            'Dashboard' { $Text='Bienvenue dans ONEXTOOL'; $Sub=("WINDOWS UTILITY TOOLKIT $([char]0x2022) One Tool. One Windows. Better Performance.") }
+            'Tweaks' { $Text=("Optimisez Windows $([char]0x00E0) votre fa$([char]0x00E7)on"); $Sub=("Actions essentielles et avanc$([char]0x00E9)es, avec confirmations et sauvegardes.") }
+            'Repair' { $Text=("R$([char]0x00E9)parez Windows en confiance"); $Sub=("Outils Microsoft int$([char]0x00E9)gr$([char]0x00E9)s pour analyser et restaurer le syst$([char]0x00E8)me.") }
+            'Gaming' { $Text=("Pr$([char]0x00EA)t pour vos jeux"); $Sub=("Diagnostics et r$([char]0x00E9)glages prudents, sans d$([char]0x00E9)sactiver les protections.") }
             'Cleaner' { $Text='Gagnez de la place, sans mauvaise surprise'; $Sub='Commencez par analyser, puis confirmez toute suppression.' }
-            'Network' { $Text='Diagnostiquez votre réseau'; $Sub='Tests rapides et réglages sauvegardés avant application.' }
-            'System' { $Text='Votre système, en un regard'; $Sub='Matériel, intégrité, pilotes et rapports, selon les données disponibles.' }
-            'Install' { $Text='Installez vos applications'; $Sub='Catalogue WinGet : chaque installation est vérifiée.' }
-            'Config' { $Text='Configurez Windows'; $Sub='Fonctionnalités facultatives selon votre édition de Windows.' }
-            'Updates' { $Text='Gardez Windows à jour'; $Sub='Ouvrez Windows Update; la sécurité Windows reste activée.' }
-            'Tools' { $Text='Vos outils Windows'; $Sub='Accès direct aux utilitaires intégrés et aux diagnostics.' }
-            'Settings' { $Text='Personnalisez OnexTool'; $Sub='Thème, langue, profils et sauvegardes : vos préférences restent locales.' }
-            'Logs' { $Text='Historique des opérations'; $Sub='Retrouvez les actions, résultats et erreurs dans le journal.' }
+            'Network' { $Text=("Diagnostiquez votre r$([char]0x00E9)seau"); $Sub=("Tests rapides et r$([char]0x00E9)glages sauvegard$([char]0x00E9)s avant application.") }
+            'System' { $Text=("Votre syst$([char]0x00E8)me, en un regard"); $Sub=("Mat$([char]0x00E9)riel, int$([char]0x00E9)grit$([char]0x00E9), pilotes et rapports, selon les donn$([char]0x00E9)es disponibles.") }
+            'Install' { $Text='Installez vos applications'; $Sub=("Catalogue WinGet : chaque installation est v$([char]0x00E9)rifi$([char]0x00E9)e.") }
+            'Config' { $Text='Configurez Windows'; $Sub=("Fonctionnalit$([char]0x00E9)s facultatives selon votre $([char]0x00E9)dition de Windows.") }
+            'Updates' { $Text=("Gardez Windows $([char]0x00E0) jour"); $Sub=("Ouvrez Windows Update; la s$([char]0x00E9)curit$([char]0x00E9) Windows reste activ$([char]0x00E9)e.") }
+            'Tools' { $Text='Vos outils Windows'; $Sub=("Acc$([char]0x00E8)s direct aux utilitaires int$([char]0x00E9)gr$([char]0x00E9)s et aux diagnostics.") }
+            'Settings' { $Text='Personnalisez OnexTool'; $Sub=("Th$([char]0x00E8)me, langue, profils et sauvegardes : vos pr$([char]0x00E9)f$([char]0x00E9)rences restent locales.") }
+            'Logs' { $Text=("Historique des op$([char]0x00E9)rations"); $Sub=("Retrouvez les actions, r$([char]0x00E9)sultats et erreurs dans le journal.") }
         }
     }
     $pageIcons = @{
-        Dashboard='🏠'; Tweaks='⚙️'; Repair='🛠️'; Gaming='🎮'; Cleaner='🧹'
-        Network='🌐'; System='💻'; Install='📦'; Config='🧩'; Updates='🔄'
-        Tools='🧰'; Settings='✨'; Logs='📋'
+        Dashboard=("$([char]0xD83C)$([char]0xDFE0)"); Tweaks=("$([char]0x2699)$([char]0xFE0F)"); Repair=("$([char]0xD83D)$([char]0xDEE0)$([char]0xFE0F)"); Gaming=("$([char]0xD83C)$([char]0xDFAE)"); Cleaner=("$([char]0xD83E)$([char]0xDDF9)")
+        Network=("$([char]0xD83C)$([char]0xDF10)"); System=("$([char]0xD83D)$([char]0xDCBB)"); Install=("$([char]0xD83D)$([char]0xDCE6)"); Config=("$([char]0xD83E)$([char]0xDDE9)"); Updates=("$([char]0xD83D)$([char]0xDD04)")
+        Tools=("$([char]0xD83E)$([char]0xDDF0)"); Settings=("$([char]0x2728)"); Logs=("$([char]0xD83D)$([char]0xDCCB)")
     }
     if ($pageIcons.ContainsKey($script:CurrentPage)) { $Text = $pageIcons[$script:CurrentPage] + '  ' + $Text }
     $t = New-Object System.Windows.Forms.Label
@@ -2578,8 +2578,8 @@ function New-SectionTitle {
 function New-InfoCard {
     param([string]$Name,[string]$Value,[int]$Width = 270)
     $icons = @{
-        Windows='🪟'; Version='🏷️'; Build='🔢'; CPU='🧠'; RAM='💾'; GPU='🎮'
-        Disque='💽'; BIOS='⚙️'; TPM='🔐'; SecureBoot='🛡️'; WindowsUpdate='🔄'; DotNet4='🧩'
+        Windows=("$([char]0xD83E)$([char]0xDE9F)"); Version=("$([char]0xD83C)$([char]0xDFF7)$([char]0xFE0F)"); Build=("$([char]0xD83D)$([char]0xDD22)"); CPU=("$([char]0xD83E)$([char]0xDDE0)"); RAM=("$([char]0xD83D)$([char]0xDCBE)"); GPU=("$([char]0xD83C)$([char]0xDFAE)")
+        Disque=("$([char]0xD83D)$([char]0xDCBD)"); BIOS=("$([char]0x2699)$([char]0xFE0F)"); TPM=("$([char]0xD83D)$([char]0xDD10)"); SecureBoot=("$([char]0xD83D)$([char]0xDEE1)$([char]0xFE0F)"); WindowsUpdate=("$([char]0xD83D)$([char]0xDD04)"); DotNet4=("$([char]0xD83E)$([char]0xDDE9)")
     }
     $card = New-Object System.Windows.Forms.Panel
     $card.Size = New-Object System.Drawing.Size($Width,88)
@@ -2724,7 +2724,7 @@ function Show-Page {
 
     switch ($Page) {
         'Dashboard' {
-            New-SectionTitle 'Bienvenue sur ONEXTOOL' 'WINDOWS UTILITY TOOLKIT • One Tool. One Windows. Better Performance.'
+            New-SectionTitle 'Bienvenue sur ONEXTOOL' ("WINDOWS UTILITY TOOLKIT $([char]0x2022) One Tool. One Windows. Better Performance.")
             try {
                 $info = Get-SystemInfo
                 $script:ActionPanel.Location = New-Object System.Drawing.Point(0,82)
@@ -2760,7 +2760,7 @@ function Show-Page {
             )
         }
         'Repair' {
-            New-SectionTitle 'Réparation système' 'Outils Microsoft intégrés pour analyser et réparer Windows.'
+            New-SectionTitle ("R$([char]0x00E9)paration syst$([char]0x00E8)me") ("Outils Microsoft int$([char]0x00E9)gr$([char]0x00E9)s pour analyser et r$([char]0x00E9)parer Windows.")
             Add-ButtonGrid @(
                 @('SFC /scannow','sfc'),@('DISM CheckHealth','dism-check'),@('DISM ScanHealth','dism-scan'),
                 @('DISM RestoreHealth','dism-repair'),@('Verifier disque','chkdsk'),@('Reset Windows Update','wu-reset'),
@@ -2771,7 +2771,7 @@ function Show-Page {
             )
         }
         'Gaming' {
-            New-SectionTitle 'Gaming & Anti-cheat' 'Diagnostics et maintenance sans désactiver les protections.'
+            New-SectionTitle 'Gaming & Anti-cheat' ("Diagnostics et maintenance sans d$([char]0x00E9)sactiver les protections.")
             Add-ButtonGrid @(
                 @('Diagnostic TPM / Secure Boot','tpm'),@('Diagnostic Riot Vanguard','riot'),@('Demarrer service Vanguard','vgc-start'),
                 @('Nettoyer caches shaders','shader'),@('Etat Microsoft Defender','defender'),@('Diagnostic reseau','network'),
@@ -2872,7 +2872,7 @@ function Show-Page {
             )
         }
         'Updates' {
-            New-SectionTitle 'Mises à jour' 'La recherche Windows Update s''effectue dans Paramètres; aucune désactivation durable des mises à jour.'
+            New-SectionTitle ("Mises $([char]0x00E0) jour") ("La recherche Windows Update s'effectue dans Param$([char]0x00E8)tres; aucune d$([char]0x00E9)sactivation durable des mises $([char]0x00E0) jour.")
             Add-ButtonGrid @(
                 @('Ouvrir Windows Update / verifier','windowsupdate'),@('Mettre a jour toutes les apps WinGet','winget-upgrade'),
                 @('Afficher les apps installees WinGet','winget-list'),@('Reset cache Windows Update','wu-reset'),
@@ -2881,7 +2881,7 @@ function Show-Page {
             )
         }
         'Tools' {
-            New-SectionTitle 'Outils système' 'Accès rapide aux consoles Windows.'
+            New-SectionTitle ("Outils syst$([char]0x00E8)me") ("Acc$([char]0x00E8)s rapide aux consoles Windows.")
             Add-ButtonGrid @(
                 @('Gestionnaire peripheriques','device'),@('Gestionnaire des taches','taskmgr'),@('Services Windows','services'),
                 @('Observateur evenements','eventviewer'),@('Gestion des disques','diskmgmt'),@('Informations systeme','sysinfo'),
@@ -2922,7 +2922,7 @@ function Show-Page {
             )
         }
         'Logs' {
-            New-SectionTitle 'Journal d''activité' 'Historique des actions exécutées par OnexTool.'
+            New-SectionTitle ("Journal d'activit$([char]0x00E9)") ("Historique des actions ex$([char]0x00E9)cut$([char]0x00E9)es par OnexTool.")
             $script:LogBox = New-Object System.Windows.Forms.TextBox
             $script:LogBox.Multiline = $true; $script:LogBox.ReadOnly = $true
             $script:LogBox.ScrollBars = 'Both'; $script:LogBox.WordWrap = $false
@@ -2941,11 +2941,11 @@ function Show-Page {
     Start-PageAnimation
     Set-NavigationLayout
     Apply-UiTheme
-    if ($null -ne $script:Status) {     $script:Status.Text = "✨ OnexTool prêt  •  $(Get-PageDisplayName $Page)" }
+    if ($null -ne $script:Status) {     $script:Status.Text = "$([char]0x2728) OnexTool pr$([char]0x00EA)t  $([char]0x2022)  $(Get-PageDisplayName $Page)" }
 }
 
 # ---------------------------------------------------------------------------
-# Interface principale - responsive, centrée et redimensionnable
+# Interface principale - responsive, centree et redimensionnable
 # ---------------------------------------------------------------------------
 
 if (-not (Test-Administrator) -and $env:ONEXTOOL_SELFTEST -ne '1') {
@@ -2983,7 +2983,7 @@ $brand.ForeColor = [System.Drawing.Color]::White
 $brand.Font = New-Object System.Drawing.Font('Segoe UI',11,[System.Drawing.FontStyle]::Bold)
 $side.Controls.Add($brand)
 $versionLabel = New-Object System.Windows.Forms.Label
-$versionLabel.Text = 'VERSION 2.0.1  •  WINDOWS 10 / 11'
+$versionLabel.Text = ("VERSION 2.0.2  $([char]0x2022)  WINDOWS 10 / 11")
 $versionLabel.Location = New-Object System.Drawing.Point(20,82)
 $versionLabel.Size = New-Object System.Drawing.Size(190,20)
 $versionLabel.ForeColor = [System.Drawing.Color]::FromArgb(100,135,175)
@@ -3043,7 +3043,7 @@ $topTitle.Font = New-Object System.Drawing.Font('Segoe UI',9,[System.Drawing.Fon
 $topbar.Controls.Add($topTitle)
 $adminTag = New-Object System.Windows.Forms.Label
 $adminTag.Name = 'AdminStatus'
-$adminTag.Text = '●  ADMINISTRATOR'
+$adminTag.Text = ("$([char]0x25CF)  ADMINISTRATOR")
 $adminTag.AutoSize = $true
 $adminTag.ForeColor = [System.Drawing.Color]::FromArgb(80,205,145)
 $adminTag.Font = New-Object System.Drawing.Font('Segoe UI',8,[System.Drawing.FontStyle]::Bold)
@@ -3069,7 +3069,7 @@ $script:Footer = $footer
 $main.Controls.Add($footer)
 $script:Status = New-Object System.Windows.Forms.Label
 $script:Status.Name = 'StatusLabel'
-$script:Status.Text = '🚀 Initialisation...'
+$script:Status.Text = ("$([char]0xD83D)$([char]0xDE80) Initialisation...")
 $script:Status.Location = New-Object System.Drawing.Point(20,12)
 $script:Status.Size = New-Object System.Drawing.Size(650,20)
 $script:Status.ForeColor = [System.Drawing.Color]::FromArgb(160,177,199)
@@ -3079,7 +3079,7 @@ $script:Progress.Size = New-Object System.Drawing.Size(190,13)
 $script:Progress.Location = New-Object System.Drawing.Point(($footer.ClientSize.Width - 210),14)
 $script:Progress.Anchor = 'Top,Right'
 $footer.Controls.Add($script:Progress)
-# Garantit que les panneaux Dock ne recouvrent pas la navigation latérale.
+# Garantit que les panneaux Dock ne recouvrent pas la navigation laterale.
 $side.BringToFront()
 
 $resizePage = {
@@ -3162,6 +3162,14 @@ if ($env:ONEXTOOL_SELFTEST -eq '1') {
             }
         }
         if ($dispatcherCount -ne $actionDispatchers.Count) { throw 'Un ou plusieurs dispatchers d''actions sont absents.' }
+        $savedLanguage = $script:Settings.Language
+        try {
+            $script:Settings.Language = 'fr'
+            $networkLabel = Get-PageDisplayName 'Network'
+            if (-not $networkLabel.Contains([char]::ConvertFromUtf32(0x1F310)) -or -not $networkLabel.Contains([string][char]0x00E9)) {
+                throw 'Le libelle francais ne conserve pas ses emojis et accents.'
+            }
+        } finally { $script:Settings.Language = $savedLanguage }
         foreach ($pageName in $pages) {
             Show-Page -Page $pageName
             & $resizePage

@@ -4,7 +4,7 @@
 
 One Tool. One Windows. Better Performance.
 
-OnexTool 2.0.7 est un utilitaire PowerShell en un seul fichier, pour Windows 10 et 11. Il utilise Windows PowerShell 5.1 et les composants intégrés à Windows. WinGet est nécessaire uniquement pour les opérations de gestion de paquets.
+OnexTool 2.0.8 est un utilitaire PowerShell en un seul fichier, pour Windows 10 et 11. Il utilise Windows PowerShell 5.1 et les composants intégrés à Windows. WinGet est nécessaire uniquement pour les opérations de gestion de paquets.
 
 ## Lancement
 
@@ -18,7 +18,7 @@ Cette commande récupère directement la version actuellement publiée dans `mai
 
 ## Fonctionnalités
 
-- Interface inspirée du style Fluent de Winhance : palette neutre sombre ou claire, navigation regroupée, accent bleu, cartes de choix avec pictogrammes et chevrons, contours discrets et typographie épurée. Transitions en cascade et survol animé; interface responsive, mode compact et langues française/anglaise.
+- Interface inspirée du style Fluent de Winhance : palette neutre sombre ou claire, navigation regroupée, accent bleu, tuiles d’action avec badges d’icônes, chevrons et survol animé; cartes système arrondies, titres hiérarchisés, espacements harmonisés et interface responsive. Mode compact et langues française/anglaise.
 - Tableau de bord : version et build Windows, CPU, mémoire, GPU, disque système, BIOS, TPM, Secure Boot et état du service Windows Update.
 - Tweaks : Game Mode, effets visuels, plans d’alimentation, démarrage, applications en arrière-plan, Explorer, suggestions, priorités temporaires, processus, diagnostics CPU/RAM/GPU, profils et restauration des valeurs de registre sauvegardées. Les actions avancées demandent confirmation.
 - Personnaliser Windows : thème clair/sombre, transparence, couleurs d’accent, arrière-plan de connexion, écran de verrouillage, détails d’écran bleu, messages de connexion et Corbeille dans Explorer. Les valeurs sont sauvegardées et vérifiées après écriture; Explorer ou une reconnexion peut être nécessaire.

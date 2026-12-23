@@ -2,7 +2,7 @@
 # Compatible Windows 10/11 - Windows PowerShell 5.1 uniquement
 <#
 ONEXTOOL - Windows Utility Toolkit
-Version 2.0.9 | Windows 10 / Windows 11 | Windows PowerShell 5.1
+Version 2.0.10 | Windows 10 / Windows 11 | Windows PowerShell 5.1
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -19,7 +19,7 @@ $script:ScriptSource = if ($PSCommandPath -and (Test-Path -LiteralPath $PSComman
 }
 $script:ElevatedTempPath = $null
 $script:AppName = 'ONEXTOOL'
-$script:Version = '2.0.9'
+$script:Version = '2.0.10'
 $script:DataRoot = Join-Path $env:LOCALAPPDATA 'OnexTool'
 $script:LogPath = Join-Path $script:DataRoot 'Logs\OnexTool.log'
 $script:RegistryBackupPath = Join-Path $script:DataRoot 'Backups\Registry'
@@ -2084,7 +2084,7 @@ function Get-LocalizedActionText {
         'taskmgr'='Task Manager'; 'eventviewer'='Event Viewer'; 'diskmgmt'='Disk Management'
         'sysinfo'='System Information'; 'features'='Windows Features'; 'network-connections'='Network Connections'
         'cleanmgr'='Windows Disk Cleanup'; 'defender'='Microsoft Defender status'; 'tpm'='TPM / Secure Boot status'
-        'riot'='Riot Vanguard diagnostic'; 'vgc-start'='Start Vanguard service'; 'shader'='Clear GPU shader caches'
+        'riot'='Riot Vanguard diagnostic'; 'riot-events'='Vanguard event log'; 'vgc-start'='Start Vanguard service'; 'shader'='Clear GPU shader caches'
         'dotnet35'='Install .NET Framework 3.5'; 'wsl'='Install WSL'; 'wu-services'='Start Windows Update services'
         'wu-defaults'='Restore Windows Update defaults'; 'wu-policy-restore'='Restore Windows Update backup'
         'clean-scan'='Estimate reclaimable space'; 'clean-user-temp'='Clean user temporary files'
@@ -2304,6 +2304,7 @@ function Get-ActionTooltipText {
         'resource-monitor'='Ouvre le Moniteur de ressources Windows.'
         'restore'='Cree un point de restauration Windows avant des modifications systeme; depend de la protection du systeme.'
         'riot'='Diagnostique Vanguard, TPM 2.0, Secure Boot et services Riot sans contourner les exigences anti-triche.'
+        'riot-events'='Affiche les evenements Windows d''avertissement ou d''erreur lies a vgc/vgk/Vanguard sur les 30 derniers jours.'
         'riot-guide'='Ouvre l''assistant de reparation Riot et guide les verifications ou la reinstallation officielle de Vanguard.'
         'scheduled'='Liste des taches planifiees liees au diagnostic; ne les desactive pas automatiquement.'
         'services'='Ouvre la console Services Windows pour inspecter ou administrer les services.'
@@ -2665,6 +2666,38 @@ function Get-RiotDiagnostic {
         }
     }
     Write-Log 'OnexTool ne contourne pas les exigences de Riot et ne desactive pas Vanguard.' 'WARN'
+}
+
+function Get-VanguardEvents {
+    $since = (Get-Date).AddDays(-30)
+    $found = @()
+    $readableLogs = 0
+    foreach ($logName in @('System','Application')) {
+        try {
+            $events = @(Get-WinEvent -FilterHashtable @{ LogName = $logName; StartTime = $since } -MaxEvents 3000 -ErrorAction Stop)
+            $readableLogs++
+        } catch {
+            if ($_.FullyQualifiedErrorId -notmatch 'NoMatchingEventsFound') {
+                Write-Log ("Lecture du journal {0} impossible : {1}" -f $logName,$_.Exception.Message) 'WARN'
+            }
+            continue
+        }
+        $found += @($events | Where-Object {
+            $_.Level -in @(1,2,3) -and ([string]$_.Message -match '(?i)\bvgc\b|\bvgk\b|Vanguard')
+        })
+    }
+
+    if ($found.Count -eq 0) {
+        if ($readableLogs -eq 0) { return }
+        Write-Log 'Aucun evenement Vanguard (vgc/vgk) de niveau avertissement ou erreur sur 30 jours.' 'INFO'
+        return
+    }
+    Write-Log "$($found.Count) evenement(s) Vanguard de niveau avertissement ou erreur sur 30 jours :" 'WARN'
+    foreach ($event in ($found | Sort-Object TimeCreated -Descending | Select-Object -First 12)) {
+        $message = ([string]$event.Message -split "`n")[0]
+        $message = $message.Substring(0,[Math]::Min(110,$message.Length))
+        Write-Log ("{0:yyyy-MM-dd HH:mm} ID {1} {2} : {3}" -f $event.TimeCreated,$event.Id,$event.ProviderName,$message) 'WARN'
+    }
 }
 
 function Export-RegistryKey {
@@ -3215,6 +3248,9 @@ function Invoke-ToolAction {
         }
         'riot' {
             Invoke-Logged 'Diagnostic Riot Vanguard' { Get-RiotDiagnostic }
+        }
+        'riot-events' {
+            Invoke-Logged 'Evenements Windows Riot Vanguard' { Get-VanguardEvents }
         }
         'vgc-start' {
             if (Confirm-AdvancedAction 'configurer vgc en demarrage automatique et le demarrer ?') {
@@ -3822,7 +3858,7 @@ function Show-Page {
         'Gaming' {
             New-SectionTitle 'Gaming & Anti-cheat' ("Diagnostics et maintenance sans d$([char]0x00E9)sactiver les protections.")
             Add-ButtonGrid @(
-                @('Diagnostic TPM / Secure Boot','tpm'),@('Diagnostic Riot Vanguard','riot'),@('Demarrer service Vanguard','vgc-start'),
+                @('Diagnostic TPM / Secure Boot','tpm'),@('Diagnostic Riot Vanguard','riot'),@('Evenements Windows Vanguard (30 jours)','riot-events'),@('Demarrer service Vanguard','vgc-start'),
                 @('Nettoyer caches shaders','shader'),@('Etat Microsoft Defender','defender'),@('Diagnostic reseau','network'),
                 @('SFC /scannow','sfc'),@('DISM RestoreHealth','dism-repair'),@('Pilotes graphiques','drivers'),
                 @('Assistant reparation / reinstallation Riot','riot-guide'),@('Installer runtimes Visual C++','install:Microsoft.VCRedist.2015+.x64'),
@@ -4041,7 +4077,7 @@ $brand.Font = New-Object System.Drawing.Font('Segoe UI',12,[System.Drawing.FontS
 $side.Controls.Add($brand)
 $versionLabel = New-Object System.Windows.Forms.Label
 $versionLabel.Name = 'VersionLabel'
-$versionLabel.Text = "WINDOWS UTILITY TOOLKIT $([char]0x2022) VERSION 2.0.9"
+$versionLabel.Text = "WINDOWS UTILITY TOOLKIT $([char]0x2022) VERSION $($script:Version)"
 $versionLabel.Location = New-Object System.Drawing.Point(20,72)
 $versionLabel.Size = New-Object System.Drawing.Size(190,16)
 $versionLabel.ForeColor = Get-ThemeColor 'Muted'

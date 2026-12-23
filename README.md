@@ -4,7 +4,7 @@
 
 One Tool. One Windows. Better Performance.
 
-OnexTool 2.0.9 est un utilitaire PowerShell en un seul fichier, pour Windows 10 et 11. Il utilise Windows PowerShell 5.1 et les composants intégrés à Windows. WinGet est nécessaire uniquement pour les opérations de gestion de paquets.
+OnexTool 2.0.10 est un utilitaire PowerShell en un seul fichier, pour Windows 10 et 11. Il utilise Windows PowerShell 5.1 et les composants intégrés à Windows. WinGet est nécessaire uniquement pour les opérations de gestion de paquets.
 
 ## Lancement
 
@@ -30,7 +30,7 @@ Cette commande récupère directement la version actuellement publiée dans `mai
 - Outils : raccourcis réels vers les consoles Windows, diagnostic mémoire/disque, variables d’environnement, Planificateur de tâches, Moniteur de ressources, rapport d’énergie et PowerShell administrateur.
 - Paramètres : thèmes, accents, animations, démarrage Windows, mise à jour OnexTool, journaux, sauvegardes JSON, profils, langues, densité, liens Windows Update/Confidentialité/Affichage/Stockage.
 - Réparation Windows : SFC, DISM, vérification du disque, réinitialisation du cache Windows Update, du Microsoft Store, DNS et Winsock, et erreurs système récentes.
-- Diagnostic gaming : runtimes Visual C++, DirectX, Media Foundation et Riot Vanguard/TPM/Secure Boot. Les exigences Riot et les protections ne sont jamais contournées.
+- Diagnostic gaming : runtimes Visual C++, DirectX, Media Foundation et Riot Vanguard/TPM/Secure Boot, avec consultation des événements Windows Vanguard récents. Les exigences Riot et les protections ne sont jamais contournées.
 - WinGet : recherche, liste des paquets installés, installation/suppression/mise à jour d’un paquet, installation multiple du catalogue et mise à jour globale.
 - Fonctionnalités facultatives Windows et raccourcis vers les outils d’administration du système.
 
